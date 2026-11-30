@@ -199,6 +199,25 @@ JarPut  sta $3E
         sta $3F
         rts
 
+; JarGetB: A = a jar bank, Y = a row's index. The second plane's six bytes to jr.
+        SUBROUTINE
+JarGetB sta $3E
+        lda JAR2_COL0,y
+        sta jr
+        lda JAR2_COL1,y
+        sta jr+1
+        lda JAR2_COL2,y
+        sta jr+2
+        lda JAR2_COL3,y
+        sta jr+3
+        lda JAR2_COL4,y
+        sta jr+4
+        lda JAR2_COL5,y
+        sta jr+5
+        lda curslice
+        sta $3F
+        rts
+
 ; JarGet: A = a jar bank, Y = a row's index. The row's six bytes to jr.
         SUBROUTINE
 JarGet  sta $3E

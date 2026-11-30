@@ -43,6 +43,13 @@ JarInit
         sta emood
         lda #D_MOOD|D_SPORES|D_DROPS|D_WARM
         sta edirty
+        ldx #0                  ; the culture: the left difficulty switch at A
+        bit SWCHB               ; gives moss and mites, until there is a shelf
+        bvc .life
+        inx
+        lda #M_SEED             ; whose jar the engine sows first
+        sta estage
+.life   stx culture
         lda #$FF
         sta curat
         rts
@@ -87,7 +94,9 @@ JarWork
         bne .out
         TIME_LEFT ENGINE_TICKS
         bcc .out
-        ldx #SL_ENGINE
+        ldx culture
+        lda CultureSlice,x
+        tax
         jsr JarCall
         bcs .engine
 .out    rts
@@ -183,7 +192,12 @@ JarInput
 .when   lda btnNew              ; and on the frame it is pressed
         bpl .use
         ldy #1
-.use    ldx tool
+.use    ldx culture         ; no care while a new jar is being sown
+        beq .tool
+        ldx estage
+        cpx #M_SEED
+        beq .done
+.tool   ldx tool
         bmi .done               ; in the strip, fire does nothing yet
         bne .trim
         cpy #0                  ; water
@@ -409,7 +423,10 @@ JarMake
         sbc #JAR_ROWS
         cmp #STATICS
         bcs .cell
-        tax                     ; a fixed word
+        ldx culture             ; a fixed word: the culture's
+        beq .w
+        adc #STATICS            ; (carry is clear)
+.w      tax
         lda JarStaticCol,x
         sta tcol
         lda JarStaticLen,x
@@ -438,58 +455,12 @@ JarMake
         dex
         bpl .z
     IFCONST TESTCARD
-        lda ey                  ; the test card: the second plane is a card row,
-        cmp #CELL_ROWS          ; and the first only where the row 31 further on
-        bcs .cells              ; is lit too. So moss where both, mites elsewhere
-        clc
-        adc #31
-        cmp #CELL_ROWS
-        bcc .r2
-        sbc #CELL_ROWS
-.r2     tax
-        lda Card6Lo,x
-        sta jp
-        lda Card6Hi,x
-        sta jp+1
-        ldy #5
-.m      lda (jp),y
-        sta jr,y
-        dey
-        bpl .m
-        ldx ey
-        lda Card6Lo,x
-        sta jp
-        lda Card6Hi,x
-        sta jp+1
-        ldy #5
-.c      lda (jp),y
-        and jr,y
-        sta jr,y
-        dey
-        bpl .c
-        ldy ey                  ; the moss, in both planes
-        iny
-        lda #RAM_JAR_A
-        jsr JarPut
-        ldy ey
-        iny
-        lda #RAM_JAR_B
-        jsr JarPut
-        ldy #5                  ; then the whole card in the second
-.c2     lda (jp),y
-        sta jr,y
-        dey
-        bpl .c2
-        ldy ey
-        iny
-        lda #RAM_JAR_A
-        jsr JarPutB
-        ldy ey
-        iny
-        lda #RAM_JAR_B
-        jsr JarPutB
+        ldx #SL_CARD            ; the test card's own slice writes the row
+        jsr JarCall
         jmp .glass
     ELSE
+        lda culture             ; moss and mites: the engine sows the jar
+        bne .cells
         lda ey
         sec
         sbc #SPORE_Y
@@ -569,13 +540,19 @@ JarWords
 .status lda #ST_ROW
         sta trow
         lda edirty
-        beq .out
-        lsr
+        bne .some
+        rts
+.some   lsr
         bcc .spores
         lda edirty
         and #$FF-D_MOOD
         sta edirty
-        lda #0
+        lda culture             ; moss and mites: the moss, per cent
+        beq .mood
+        lda espores
+        ldx #4
+        bne .bcd
+.mood   lda #0
         sta tcol
         lda #8
         sta tlen
@@ -587,34 +564,44 @@ JarWords
         lda edirty
         and #$FF-D_SPORES
         sta edirty
+        ldx culture             ; the spores, or the mites per cent
+        lda JarSporeCol,x
+        tax
         lda espores
+        ldy culture
+        beq .bcd
+        lda eflags
+.bcd    pha
         lsr
         lsr
         lsr
         lsr
         ora #"0"
         sta jp
-        lda espores
+        pla
         and #$0F
         ora #"0"
-        ldx #22
         bne .two
 .drops  lsr
         bcc .warm
         lda edirty
         and #$FF-D_DROPS
         sta edirty
+        ldx culture
+        lda JarDropCol,x
+        tax
         lda drops
         ora #"0"
-        ldx #12
         bne .one
 .warm   lda edirty
         and #$FF-D_WARM
         sta edirty
+        ldx culture
+        lda JarWarmCol,x
+        tax
         lda warm
         clc
         adc #"1"
-        ldx #18
 .one    sta jp                  ; a digit and a space
         lda #" "
 .two    sta jp+1
@@ -673,24 +660,21 @@ JarPlain    .byte " H2O", " CUT", " SUN", " HOT", " LID"
 JarMarked   .byte "*H2O", "*CUT", "*SUN", "*HOT", "*LID"
 JarChosen   .byte ">H2O", ">CUT", ">SUN", ">HOT", ">LID"
 
-JarMoodLo   .byte <JarDead, <JarAsleep, <JarContent, <JarBoiling
-STATICS     = 3
-JarStaticCol .byte 8, 14, 20
-JarStaticLen .byte 4, 4, 2
-JarStaticLo  .byte <JarWater, <JarHot, <JarS
+JarMossW    .byte "MOSS"
+JarMiteW    .byte "% MITE"
+JarPctW     .byte "%  W"
+JarHW       .byte " H"
 
-    IFCONST TESTCARD
-        include "card.inc"
-Card6Lo
-N       SET 0
-        REPEAT 62
-        .byte <(Card+6*N)
-N       SET N+1
-        REPEND
-Card6Hi
-N       SET 0
-        REPEAT 62
-        .byte >(Card+6*N)
-N       SET N+1
-        REPEND
-    ENDIF
+JarMoodLo   .byte <JarDead, <JarAsleep, <JarContent, <JarBoiling
+; The fixed words, the moss jar's then moss and mites'. Moss and mites' line:
+; MOSS12% MITE14%  W4  H3
+STATICS     = 4
+JarStaticCol .byte 8, 14, 20, 0,  0, 6, 14, 20
+JarStaticLen .byte 4, 4, 2, 8,  4, 6, 4, 2
+JarStaticLo  .byte <JarWater, <JarHot, <JarS, <JarContent,  <JarMossW, <JarMiteW, <JarPctW, <JarHW
+JarSporeCol  .byte 22, 12
+JarDropCol   .byte 12, 18
+JarWarmCol   .byte 18, 22
+CultureSlice .byte SL_ENGINE, SL_MITES
+
+

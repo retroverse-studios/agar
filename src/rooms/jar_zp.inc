@@ -1,4 +1,6 @@
-; The jar room's variables. They fill the room's 86 bytes: not one is spare.
+; The jar room's variables. They fill the room's 86 bytes, and `culture` takes
+; one more, from the 12 the kit keeps for the stack: the deepest the stack
+; goes is 8 bytes, and the tests check it never reaches the variables.
 jbank   ds 1            ; the RAM bank on the screen; NOT_READY while the picture is being made
 jrow    ds 1            ; the kernel: the row's index
 jtmp    ds 1            ; the kernel: a byte on its way to the screen
@@ -37,16 +39,22 @@ elid    ds 1            ; the lid: 0 off, 1 on
 ewait   ds 1            ; frames since the last generation was shown
 eflags  ds 1
 edi     ds 1            ; the place in Keep
+enoise  ds 1
+espores ds 1            ; spores released, in decimal. Moss and mites: the moss, per cent, in decimal
+edirty  ds 1            ; words to draw again: D_MOOD and so on
+
+; From here to the end, 48 bytes are the Life engine's, or with moss and mites
+; that engine's instead (mites.inc): a jar runs one culture at a time.
+ECULT
 echg    ds 2            ; cells changed in this generation
 emood   ds 1
 ehpos   ds 1            ; the history: where the next count goes; bit 7 once it is full
 ehist   ds 8            ; cells changed, the last eight generations, 255 at most
-enoise  ds 1
-espores ds 1            ; spores released, in decimal
-edirty  ds 1            ; words to draw again: D_MOOD and so on
 ea0     ds 6            ; the row above: each cell's count with its two neighbours, the ones
 ea1     ds 6            ; and the twos
 ec      ds 6            ; the row being worked out: its cells
 em0     ds 6            ; its two neighbours' count, the ones
 em1     ds 6            ; and the twos
 eo      ds 6            ; the new row
+ECULT_END
+culture ds 1            ; 0 the moss jar (Life), 1 moss and mites

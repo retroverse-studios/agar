@@ -65,6 +65,10 @@ WORD_TICKS      = 24            ; and the longest piece of the words, eight char
 CARE_TICKS      = 24            ; and the longest job of the care, a row of a drop of water
 ENGINE_TICKS    = 15            ; and the longest job of the engine but one (emptying the air)
 ROW_TICKS       = 40            ; that one: a row with cells near it, with room to spare
+MBEGIN_TICKS    = 25            ; moss and mites: a generation begun, measured at 1,354 cycles
+MROW1_TICKS     = 21            ; the first half of a row, 1,150
+MROW2_TICKS     = 21            ; the second half, about as long as the first
+MOUT_TICKS      = 18            ; the row written out and the next fetched, 985
 
 ; The engine's stages: a generation, in jobs short enough for the picture-off time.
 E_BEGIN         = 0             ; take up the light, and clear the engine's sums

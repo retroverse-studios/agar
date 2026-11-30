@@ -4,7 +4,7 @@ Living patterns for the Atari 2600, in the spirit of a mad scientist's bench. Cu
 
 ![The cartridge](docs/img/cartridge-jar.png)
 
-**Status, 2026-11-30:** an early cartridge and a Python version. On the cartridge LIFE moss grows, fades in the dark and sends out spores, and the player has water, trimming, the light, warmth and the lid. Other kinds of moss and spore codes are in the Python version only. The cartridge has run in emulators with no window and has not been played in Stella or on a console.
+**Status, 2026-11-30:** an early cartridge and a Python version. The cartridge has two cultures: a moss that follows Life's rule and sends out spores, and moss with mites that eat it. The player has water, trimming, the light, warmth and the lid. Other kinds of moss and spore codes are in the Python version only. The cartridge has run in emulators with no window and has not been played in Stella or on a console.
 
 `BRIEF.md` has the design, `docs/01-spec.md` how the cartridge works and what is next, `docs/decisions.md` what is settled and open.
 
@@ -24,6 +24,7 @@ make test       every check
 | Fire | Use the tool in hand | Space |
 | Down past the floor | Into the strip of tools. Left and right choose, up goes back | Arrows |
 | RESET | A new jar | F2, with Fn on a Mac laptop |
+| Left difficulty at A, then RESET | A jar of moss and mites, until the shelf is built | F6 for A, F5 for B, in Stella's default keys (check yours) |
 
 | Tool | What fire does |
 | --- | --- |

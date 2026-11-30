@@ -10,7 +10,7 @@ Written 2026-11-30, with the first three stages built. The game is called Agar, 
 | M1 | LIFE moss grows on the cartridge: births in light, fading in the dark, the lid, spores, mood | Built and checked |
 | M2 | Care: the strip of tools, water, trim, warmth, the lid from the strip | Built and checked. No face for the mood yet, only the word |
 | M3 | Two kinds on screen: a second plane of cells. A row's first line shows the first kind, its second line both, so the second kind is half a cell high | Built and checked on the test card (decision 25) |
-| M4 | Moss and mites on the cartridge: the two-kind engine (a 6502 test of it matched the model for 400 generations), with zero page freed first | Next |
+| M4 | Moss and mites on the cartridge: `sims/mites_model.py` is the rule, `src/rooms/mites.inc` the engine, with every tool. For now the left difficulty switch at A gives moss and mites when the jar starts | Built and checked. About 1.3 generations a second left alone, against Life's 4 |
 | M5 | The shelf: choose cultures off a shelf and pour them into the jar, a short scene, then watch. Experiment settings: length, time lapse, half the rows | |
 | M6 | Red against blue, on M4's engine | |
 | M7 | Rock, paper, scissors: three kinds on screen, and a count to three for the spirals | |

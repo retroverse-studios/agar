@@ -106,6 +106,19 @@ def engine_tables():
     return "".join(words)
 
 
+def mites_tables():
+    """Moss and mites' ROM tables, from sims/mites_model.py."""
+    import mites_model as mt
+    return ("; Made by tools/make_tables.py from sims/mites_model.py. Do not edit.\n"
+            f"M_NOISE_STEP    = {mt.NOISE_STEP}\n"
+            "\n; Frames a generation takes at least, by warmth.\nMGenFrames\n" + byte_lines(mm.WARM_FRAMES)
+            + mask_tables("M")
+            + "\n        ALIGN 256\n; Each bit set in 1 byte in 8: an empty cell beside moss grows.\nMGrow\n" + byte_lines(mt.GROW)
+            + "\n; In 1 in 2: moss beside a mite is eaten.\nMEat\n" + byte_lines(mt.EAT)
+            + "\n; Clear in 1 in 4: a mite dies.\nMKeep\n" + byte_lines(mt.KEEP)
+            + "\n; The bits set in each byte.\nMPop\n" + byte_lines([bin(v).count("1") for v in range(256)]))
+
+
 def spore_tables():
     j = mm.Jar()
     top = j.cursor[1] - 3
@@ -144,6 +157,8 @@ def main():
         f.write(f"WATER_REFILL    = {mm.WATER_REFILL}\n")
     with open(os.path.join(out, "care_tables.inc"), "w") as f:
         f.write(care_tables())
+    with open(os.path.join(out, "mites_tables.inc"), "w") as f:
+        f.write(mites_tables())
     with open(os.path.join(out, "engine_tables.inc"), "w") as f:
         f.write(engine_tables())
     rows = card_rows()

@@ -13,6 +13,8 @@ SL_SQUARES      = 1             ; the multiply's tables: the kit needs this slic
 SL_DATA         = 2             ; help pages: none yet, but the kit names the slice
 SL_ENGINE       = 3             ; a generation of the moss
 SL_CARE         = 4             ; water, trimming and the lid
+SL_MITES        = 5             ; a generation of moss and mites
+SL_CARD         = 6             ; the test card, in that build only
 SL_MENU         = SL_JAR        ; the kit's name for room 0's slice
 
         include "kit_defs.inc"
@@ -22,8 +24,12 @@ SL_MENU         = SL_JAR        ; the kit's name for room 0's slice
         org ROOMZP
         include "rooms/jar_zp.inc"
 JARZP_END
-        IF JARZP_END > $F4
-            ECHO "the room's variables leave under 12 bytes for the stack"
+        IF JARZP_END > $F5
+            ECHO "the room's variables leave under 11 bytes for the stack"
+            ERR
+        ENDIF
+        IF ECULT_END - ECULT != 48
+            ECHO "the cultures' shared variables are not 48 bytes"
             ERR
         ENDIF
 ZPEND   = JARZP_END             ; for the tests' stack check
@@ -53,9 +59,20 @@ ZPEND   = JARZP_END             ; for the tests' stack check
         include "rooms/care.inc"
         ECHO "slice 4, care:", [$F800 - *]d, "bytes free"
 
-; The empty slices, up to the fixed one.
-        org 5 * $800
+        org SL_MITES * $800
         rorg $F000
-        ds (SLICES - 6) * $800, $FF
+        include "rooms/mites.inc"
+        ECHO "slice 5, moss and mites:", [$F800 - *]d, "bytes free"
+
+        org SL_CARD * $800
+        rorg $F000
+    IFCONST TESTCARD
+        include "rooms/card.inc"
+    ENDIF
+
+; The empty slices, up to the fixed one.
+        org 7 * $800
+        rorg $F000
+        ds (SLICES - 8) * $800, $FF
 
         include "kit_fixed.inc"

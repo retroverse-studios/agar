@@ -37,6 +37,9 @@ These were made on 2026-11-30 to get a cartridge working. None has been put to M
 | 21 | Care changes the jar at once and the generation under way begins again | Care is seen at once, and still falls between two generations |
 | 22 | The tools are H2O, CUT, SUN, HOT and LID on screen | Five cells of four characters fit the line |
 | 23 | `make test` runs the engine comparison | It was left out of the first Makefile, and run by hand |
+| 26 | Moss and mites asks only "is any neighbour moss, or a mite?", with chances from tables of 256 bytes | Cheap for the console. The model and the cartridge read the tables at the same places, so they agree cell for cell |
+| 27 | The two cultures share 48 bytes of zero page, and `culture` takes a byte of the stack's room | Zero page was full. The deepest the stack goes is now $F6, one byte clear of `culture`; the tests check it |
+| 28 | Moss and mites works a row in three jobs, and runs about 1.3 generations a second | One job a row overran its time. Time lapse (M5) is the way to more speed |
 | 25 | Two kinds share one colour: the first kind fills both lines of a cell, the second only the lower line | The kernel has no time to change colour between lines. Flicker would shimmer on a television. Stripes in two colours need the kernel rewritten, and may not fit. Both are drawn in `img/two-kinds.png` |
 
 ## Two bugs found in the first rule book
