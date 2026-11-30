@@ -1,0 +1,120 @@
+# Spec
+
+Written 2026-11-30, with the first three stages built. The game is called Agar, since 2026-11-30; it was Moss in a jar. `../BRIEF.md` says what the pet is and why. `decisions.md` says what is settled. This file says how the cartridge works and what to build next. Figures marked measured come from the build of that date.
+
+## Stages
+
+| Stage | What | State |
+| --- | --- | --- |
+| M0 | The picture: jar, glass, light, moss, cursor, two lines of words | Built and checked |
+| M1 | LIFE moss grows on the cartridge: births in light, fading in the dark, the lid, spores, mood | Built and checked |
+| M2 | Care: the strip of tools, water, trim, warmth, the lid from the strip | Built and checked. No face for the mood yet, only the word |
+| M3 | Kinds of moss: a count to eight, born and survive tables, 2X2, MAZE and CORAL first | |
+| M4 | Keeping the moss: age, the busiest patch, the code shown and typed in, then the SaveKey | |
+| M5 | Sound, a title, the manual, the landing page and the browser player | |
+
+M3 comes after Michael has played M2. Open questions A, C, D, E and J in `decisions.md` change rules or the jar's shape, and those are cheapest to change before more is in assembly.
+
+## The cartridge
+
+3E, 32K, NTSC, documented opcodes only. Built on a copy of the lab kit in `kit/`, which is never edited here.
+
+| Slice | What | Free, measured |
+| --- | --- | --- |
+| 0 | The jar room: controls, light, cursor, words | 653 bytes |
+| 1 | The kit's multiply tables, unused by the jar | 0 |
+| 2 | The kit's help pages, none yet | 2K |
+| 3 | The engine | 512 bytes |
+| 4 | The care: water, trimming, the lid | 1K |
+| 5 to 14 | Empty | 2K each |
+| 15 | The kit's fixed slice, with the jar's kernel and RAM routines | 85 bytes |
+
+Zero page: the room uses all 86 of its bytes. M3 and M4 need more, so something has to move to cartridge RAM first, and the history is the obvious one.
+
+RAM bank 0 is the kit's picture, which holds the two lines of words. Banks 1 and 2 hold the jar. Each is six columns of cells, then the background colour, the glass and the cursor's switch, each a 64 byte table indexed by row plus 1. `src/jar_defs.inc` has the addresses.
+
+## The picture
+
+128 scanlines of jar, two to a row, then the kit's 32 lines of words.
+
+| Part | Drawn with |
+| --- | --- |
+| Cells | Both sprites, three copies each, as one 48 clock picture starting at clock 56 |
+| Glass | PF2 alone, with the playfield reflected. The jar is symmetrical about the middle of the screen |
+| Sky and light | The background colour, changed by the row |
+| Cursor | The ball, one clock wide, blinking, drawn over the moss |
+
+The brief asked whether the glass and the light fit in a line beside the 48 pixel draw. They do. A line reads six bytes from RAM and has 12 cycles to spare. The first line of a row sets the cursor and steps the row. The second sets the background and the glass. The sprite writes land on cycles 44, 47, 50 and 53.
+
+Rows 62 and 63 have no cells. Their four lines draw the floor and put the sprites back where the kit wants them.
+
+## A generation
+
+The engine builds the next generation from the bank on screen into the other, then swaps them.
+
+Its jobs run while the picture is off. A row with nothing near it takes a few hundred cycles. A busy row took up to 2,319 in the tests, and is started only with 40 timer ticks left. Within a row, a byte with nothing near it is skipped.
+
+For each cell, the count of itself and its two neighbours in a row is 0 to 3, held as two bits across two bytes. Adding the counts of the row above, the row below and the two cells beside says whether there are 2 or 3 neighbours, eight cells at a time. That is enough for LIFE and nothing else. M3 needs a count to eight.
+
+After the last row, a new cell in row 0 with the lid off is a spore, and the open air is emptied. Nothing more happens until it is time to show the generation: 60, 30 or 15 frames after the last, by warmth. Then, in one job, the spore is counted if the moss was content, the changed cells, 255 at most, go into a history of eight, the history gives the mood, the noise steps on by 97 and the picture swaps.
+
+### Speed, measured with no wait between generations
+
+| Jar | Generations a second |
+| --- | --- |
+| Empty | 13.4 |
+| The new spore, its first 80 generations | 6.1 |
+| 10% alive across the light, after 80 | 3.7 |
+| A thick soup | 2.6 |
+
+Warmth asks for 1, 2 or 4 a second. A new jar keeps all three. A thick soup manages about 2 and a half.
+
+## Care
+
+Care happens between two generations, as in the rule book. On the cartridge a generation takes several frames, so care changes the jar on screen at once and the engine begins its generation again. Nothing a generation does to the score or the history happens before it is shown, so beginning again costs only time. Trimming that cuts nothing does not restart it. Holding fire and dragging the trimmer slows growth, because each fresh cut starts the generation over.
+
+| Care | How | Longest job, measured |
+| --- | --- | --- |
+| Water | Three jobs look at the nine rows round the drop, then three write the five rows of the square. A drop is done in two frames | 1,221 cycles |
+| Trim | One job, three rows | 997 cycles |
+| Lid | One job: empty rows 0 to 4, change the glass | 593 cycles |
+
+## Controls
+
+| Control | What |
+| --- | --- |
+| Stick | Move the cursor |
+| Fire | Use the tool in hand |
+| Down past the floor | Into the strip of tools. Left and right choose, up goes back |
+| RESET | A new jar |
+
+| Tool | On screen | What fire does |
+| --- | --- | --- |
+| Water | H2O | A drop at the cursor, and another every 20 frames held. The can holds 4 and gains one every 90 frames |
+| Trim | CUT | Clears 3 by 3 at the cursor, every frame held |
+| Light | SUN | The band follows the cursor |
+| Warmth | HOT | One step warmer: 1, 2, 3 and round. A new jar is at 3 |
+| Lid | LID | On and off |
+
+The first line under the jar is the mood, the drops in the can, the warmth and the spores. The second is the strip. `*` marks the tool in hand, `>` marks it while the cursor is in the strip.
+
+## Proof
+
+`make test` runs all of it.
+
+| Check | What it holds |
+| --- | --- |
+| `sims/test_model.py` | The rule book: 39 checks |
+| `tests/test_jar.py` | 262 line frames, no stray reads or writes, a clear stack, the tables in RAM, every kernel write on its cycle. 24,000 frames of random stick and fire: the cursor, strip, tools, light, warmth and can against the model each frame, and the same drops, cuts and lids in the same places. The words, and RESET |
+| `tests/test_engine.py` | The cartridge's jar against the model after every drop, cut and lid, and after every generation: all cells, history, mood, spores, noise. Seventeen jars, with care applied in most of them. The longest job of the engine and the care. `--long` runs ten times as many generations |
+| `tests/test_picture.py` | The emulator's screenshot against the model, all 20,480 dots of the jar, in four states |
+
+The first three need no emulator beyond Python. The two cartridge ones use the kit's cycle exact 6507, which draws nothing. The picture check needs the atari-2600 skill's emulator and says SKIPPED without it. A test card build, `build/agar-card.bin`, fills the jar with noise that never grows, for that check.
+
+Not yet checked: Stella, Gopher2600, the browser player, a real console. Nobody has played the cartridge.
+
+## Still to prove
+
+- Every code the cartridge shows is accepted back, once it shows codes.
+- Each kind can be kept alive, at a thousand runs, once the rules stop moving.
+- The picture on a real television: the colours, and whether a one clock cursor can be seen.

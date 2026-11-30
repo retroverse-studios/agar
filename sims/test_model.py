@@ -1,4 +1,4 @@
-"""Moss in a jar: the checks.
+"""Agar, moss in a jar: the checks.
 
     python3 sims/test_model.py
 """
@@ -7,7 +7,7 @@ import random
 import sys
 
 from moss_model import (ALPHABET, AIR, BASE, CODE_LEN, DARK_K, FPS, H, KINDS, LIGHT_H, RULES,
-                        WARM_FRAMES, WATER_MAX, Jar, decode, encode, jar_mask, patch_from_text)
+                        WARM_FRAMES, WATER_MAX, Jar, dark_table, decode, encode, jar_mask, patch_from_text)
 
 
 def reference_step(cells, born, survive, inside):
@@ -119,6 +119,22 @@ def checks():
         j.step()
     ok(j.population() == 4, "a block in the light lasts 400 generations")
 
+    # Every cell in the dark can die, and at the odds the rule says.
+    want = 256 >> DARK_K
+    table = dark_table(DARK_K)
+    per_bit = [sum((v >> b) & 1 for v in table) for b in range(8)]
+    ok(per_bit == [want] * 8, f"the dark table has each bit set in {want} of its 256 bytes: {per_bit}")
+    j = Jar()
+    deaths = [[0] * j.W for _ in range(H)]
+    for g in range(256):
+        for y in range(H):
+            gone = ~j.keep(y) & j.full
+            for x in range(j.W):
+                deaths[y][x] += (gone >> (j.W - 1 - x)) & 1
+        j.noise = (j.noise + 97) & 255
+    seen = sorted({n for row in deaths for n in row})
+    ok(seen == [want], f"in 256 generations of dark every cell of the jar is due to die {want} times: {seen}")
+
     j = Jar()
     j.light = AIR
     n0 = j.population()
@@ -135,6 +151,13 @@ def checks():
     j.water_at(24, 38)
     near = all(abs(x - 24) <= 2 and abs(y - 38) <= 2 for (x, y) in j.cells() - Jar().cells())
     ok(j.population() > n0 and near, f"water by the moss adds cells inside the 5 by 5 square ({n0} to {j.population()})")
+    j = Jar()
+    j.rows = [0] * H
+    j.put(24, 36)
+    j.water_at(24, 40)
+    wet = sorted({y for _, y in j.cells()} - {36})
+    ok(wet == [38], f"water reaches only rows with a live cell within two before the drop: row {wet}")
+    j = Jar()
     for _ in range(10):
         j.water_at(24, 38)
     ok(j.drops == 0, "the can runs dry")

@@ -1,4 +1,4 @@
-"""Moss in a jar: the rules.
+"""Agar, moss in a jar: the rules.
 
     python3 sims/moss_model.py          what a fresh jar of each kind does
 
@@ -31,13 +31,17 @@ H = 64
 AIR = 4                 # rows 0-3 are open air
 BODY_TOP = 14
 BASE = 62               # rows 62 and 63 are the glass floor
+SCREEN_W = 160          # the console's screen, in colour clocks
 MOUTH = 24              # the neck's width in cells
 LIGHT_H = 32            # the light's height in rows
 DARK_K = 7              # in the dark a cell dies with odds 1 in 2**DARK_K a generation
 WATER_MAX = 4           # drops in the can
 WATER_REFILL = 90       # frames for the can to gain a drop
-WARM_FRAMES = (30, 15, 8, 4)    # warmth 1 to 4: frames a generation takes at least
+WARM_FRAMES = (60, 30, 15)      # warmth 1 to 3: frames a generation takes at least. The
+                                # cartridge cannot go faster than about 4 a second
+WARM_START = 2                  # a new jar is at warmth 3
 HISTORY = 8             # health is the cells changed over this many generations
+CHANGED_MAX = 255       # and a generation counts no more than this: the cartridge keeps a byte
 ASLEEP_BELOW = 12       # cells changed a generation, on average, below which it sleeps
 BOILING_ABOVE = 120     # and above which it boils
 TOOLS = ("WATER", "TRIM", "LIGHT", "WARM", "LID", "CODE")
@@ -101,6 +105,34 @@ def _noise_table():
 NOISE = _noise_table()
 
 
+_DARK = {}
+
+
+def dark_table(k):
+    """256 bytes for the cartridge's ROM: which cells fade this generation.
+    Each of the eight bits is set in exactly 256 >> k of the bytes. A byte of
+    a row reads one entry, and the place it reads from visits all 256 in any
+    256 generations, so every cell in the dark dies exactly once in 2 ** k
+    generations on average, whatever its column.
+
+    The first version ORed k bytes of NOISE together. Those bytes are not
+    independent, and half of all cells could never die."""
+    if k not in _DARK:
+        table = [0] * 256
+        s = 0x1D0F
+        for bit in range(8):
+            left = 256 >> k
+            while left:
+                for _ in range(16):
+                    s = lfsr(s)
+                i = s & 0xFF
+                if not table[i] & (1 << bit):
+                    table[i] |= 1 << bit
+                    left -= 1
+        _DARK[k] = table
+    return _DARK[k]
+
+
 # ---------------------------------------------------------------- the jar's shape
 
 def span(W, lo, hi):
@@ -129,6 +161,32 @@ def jar_mask(W, lid_open):
         elif y < BASE:
             rows[y] = span(W, 0, W)
     return rows
+
+
+def glass(W, y, lid_open):
+    """The glass on row y: the playfield blocks it lights. A block is four
+    colour clocks wide, numbered 0 to 39 from the left of the screen. A
+    block is glass if it touches the inside of the jar and holds none of it.
+    With the lid on, that puts a bar across the neck."""
+    x0 = (SCREEN_W - W) // 2
+    mask = jar_mask(W, lid_open)
+
+    def holds(yy, cx):
+        if not (0 <= yy < H) or cx + 4 <= 0 or cx >= W:
+            return False
+        return bool(mask[yy] & span(W, max(0, cx), min(W, cx + 4)))
+
+    if y < AIR:
+        return []
+    out = []
+    for block in range(SCREEN_W // 4):
+        cx = block * 4 - x0
+        if y >= BASE:
+            if -4 <= cx < W + 4:
+                out.append(block)
+        elif not holds(y, cx) and any(holds(yy, cx + dx) for yy in (y - 1, y, y + 1) for dx in (-4, 0, 4)):
+            out.append(block)
+    return out
 
 
 def _eq_masks(W, counts):
@@ -228,7 +286,7 @@ class Jar:
         self.gen = 0
         self.frames = 0
         self.wait = 0
-        self.warm = 1
+        self.warm = WARM_START
         self.drops = WATER_MAX
         self.refill = 0
         self.history = []
@@ -257,16 +315,13 @@ class Jar:
         return self.all_lit or y < AIR or self.light <= y < self.light + LIGHT_H
 
     def keep(self, y):
-        """Which cells of a dark row escape fading this generation: an OR of
-        DARK_K bytes of noise for each byte of the row."""
+        """Which cells of a dark row escape fading this generation: one byte
+        of the dark table for each byte of the row."""
         nb = self.W // 8
+        table = dark_table(DARK_K)
         v = 0
         for b in range(nb):
-            k = 0
-            base = self.noise + y * nb + b
-            for j in range(DARK_K):
-                k |= NOISE[(base + 61 * j) & 255]
-            v = (v << 8) | k
+            v = (v << 8) | (~table[(self.noise + y * nb + b) & 255] & 0xFF)
         return v
 
     def step(self):
@@ -316,7 +371,7 @@ class Jar:
             else:
                 self.lost += 1
         changed = sum((a ^ b).bit_count() for a, b in zip(old, new))
-        self.history = (self.history + [changed])[-HISTORY:]
+        self.history = (self.history + [min(changed, CHANGED_MAX)])[-HISTORY:]
         self.rows = new
         self.gen += 1
         if mood == "CONTENT":
@@ -373,11 +428,12 @@ class Jar:
             return False
         self.drops -= 1
         full = self.full
+        before = list(self.rows)        # the drop's own cells do not count as near
         for yy, sp in self.cell_span(x, y, 2).items():
             near = 0
             for dy in range(-2, 3):
                 if 0 <= yy + dy < H:
-                    near |= self.rows[yy + dy]
+                    near |= before[yy + dy]
             near = near | (near >> 1) | (near >> 2) | ((near << 1) & full) | ((near << 2) & full)
             v = 0
             for b in range(self.W // 8):

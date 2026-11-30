@@ -1,0 +1,52 @@
+; The jar room's variables. They fill the room's 86 bytes: not one is spare.
+jbank   ds 1            ; the RAM bank on the screen; NOT_READY while the picture is being made
+jrow    ds 1            ; the kernel: the row's index
+jtmp    ds 1            ; the kernel: a byte on its way to the screen
+jlast   ds 1            ; the kernel: the index of the last row of cells
+curx    ds 1            ; the cursor: column 0-47
+cury    ds 1            ; and row 0-61
+curat   ds 1            ; the index whose ENABL byte is set; $FF none
+light   ds 1            ; the light's top row, where it is wanted
+lshown  ds 1            ; and where the picture has it
+held    ds 1            ; frames the stick has not changed
+lastjoy ds 1
+jp      ds 2            ; a table's address in the write port, or two digits to draw
+
+; The engine reads the byte before jr and the byte after it, and both must be
+; empty while it works. They are the care's two counters, which are 0 whenever
+; no care is under way, and the engine does not work while one is.
+cjob    ds 1            ; the care under way: JOB_NONE and so on
+jr      ds 6            ; a row of cells on its way to or from the RAM
+crow    ds 1            ; the row of a drop of water the care has got to
+
+; The care.
+tool    ds 1            ; the tool in hand, TOOL_WATER and so on; bit 7: the cursor is in the strip
+tshown  ds 1            ; the tool as the strip shows it
+warm    ds 1            ; 0 to 2
+drops   ds 1            ; drops in the can
+refill  ds 1            ; frames towards the next
+fheld   ds 1            ; frames fire has been held, counted round to DROP_EVERY
+cwn     ds 1            ; the place in the noise water falls by
+
+; The engine. Between its jobs, it and the care use as scratch the kit's t0,
+; mb and the low bytes of pSL, pSH, pDL and pDH, and the kernel's jtmp and jrow.
+estage  ds 1            ; E_BEGIN and so on
+ey      ds 1            ; the row it has got to; while the picture is being made, how far that is
+elight  ds 1            ; the light this generation lives by
+elid    ds 1            ; the lid: 0 off, 1 on
+ewait   ds 1            ; frames since the last generation was shown
+eflags  ds 1
+edi     ds 1            ; the place in Keep
+echg    ds 2            ; cells changed in this generation
+emood   ds 1
+ehpos   ds 1            ; the history: where the next count goes; bit 7 once it is full
+ehist   ds 8            ; cells changed, the last eight generations, 255 at most
+enoise  ds 1
+espores ds 1            ; spores released, in decimal
+edirty  ds 1            ; words to draw again: D_MOOD and so on
+ea0     ds 6            ; the row above: each cell's count with its two neighbours, the ones
+ea1     ds 6            ; and the twos
+ec      ds 6            ; the row being worked out: its cells
+em0     ds 6            ; its two neighbours' count, the ones
+em1     ds 6            ; and the twos
+eo      ds 6            ; the new row

@@ -1,4 +1,4 @@
-"""Moss in a jar: play it.
+"""Agar, moss in a jar: play it.
 
     python3 play.py                  a new jar of LIFE moss
     python3 play.py --kind MAZE      another kind (see moss_model.KINDS)
@@ -52,9 +52,8 @@ import tkinter as tk  # noqa: E402
 from tkinter import simpledialog  # noqa: E402
 
 import moss_model as mm  # noqa: E402
-from moss_model import AIR, BASE, FPS, H, KINDS, TOOLS, Jar, decode  # noqa: E402
+from moss_model import AIR, FPS, H, KINDS, SCREEN_W, TOOLS, Jar, decode  # noqa: E402
 
-SCREEN_W = 160
 TEXT_ROWS = 16
 SKY = "#1c2c4c"
 DARK = "#0c100c"
@@ -72,7 +71,7 @@ class App:
         self.jar, self.s = jar, scale
         self.keys, self.paused = set(), False
         self.root = tk.Tk()
-        self.root.title("Moss in a jar")
+        self.root.title("Agar")
         self.root.configure(bg="black")
         self.cv = tk.Canvas(self.root, width=SCREEN_W * scale, height=(H + TEXT_ROWS) * scale,
                             bg="black", highlightthickness=0)
@@ -138,18 +137,9 @@ class App:
         for y in range(H):
             box(0, y, SCREEN_W, 1, SKY if y < AIR else LIT if j.lit(y) else DARK)
         # the glass, in blocks of four clocks as the playfield draws it
-        for y in range(AIR, H):
-            for bx in range(SCREEN_W // 4):
-                cx = bx * 4 - x0
-                if y >= BASE or mm_block(j, y, cx):
-                    continue
-                if any(mm_block(j, yy, cx + dx) for yy in (y - 1, y, y + 1) for dx in (-4, 0, 4)):
-                    box(bx * 4, y, 4, 1, GLASS)
-            if y >= BASE:
-                for bx in range(SCREEN_W // 4):
-                    cx = bx * 4 - x0
-                    if -4 <= cx < j.W + 4:
-                        box(bx * 4, y, 4, 1, GLASS)
+        for y in range(H):
+            for bx in mm.glass(j.W, y, j.lid_open):
+                box(bx * 4, y, 4, 1, GLASS)
         # the moss
         for y in range(H):
             row = j.rows[y]
@@ -185,14 +175,6 @@ class App:
             f"{j.mood():7s}\n"
             f"spores {j.spores}  lost {j.lost}   age {j.age}   {j.gens_per_second_x10() / 10:.1f} gen/s "
             f"(the cartridge's, estimated)   tool {TOOLS[j.tool]}{'  PAUSED' if self.paused else ''}"))
-
-
-def mm_block(j, y, cx):
-    """Is any cell of the four columns from cx on row y inside the jar?"""
-    if not (0 <= y < H) or cx + 4 <= 0 or cx >= j.W:
-        return False
-    lo, hi = max(0, cx), min(j.W, cx + 4)
-    return bool(j.mask[y] & mm.span(j.W, lo, hi))
 
 
 def snapshot(jar, path, scale=5):

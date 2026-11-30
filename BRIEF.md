@@ -1,12 +1,16 @@
-# Moss in a jar, a brief
+# Agar, a brief
 
-A pet for the Atari 2600 that is a living pattern, not a cartoon animal. A jar stands on the screen. In it grows a moss that follows rules like Conway's Game of Life. The player gives it light and water, trims it, and tries to keep it lively without letting it choke or die. The folder name is a working title.
+A pet for the Atari 2600 that is a living pattern, not a cartoon animal. A jar stands on the screen. In it grows a moss that follows rules like Conway's Game of Life. The player gives it light and water, trims it, and tries to keep it lively without letting it choke or die.
 
-**Status, 2026-11-30:** this brief and a Python version in `sims/`, playable, with checks and an experiment. No spec, no cartridge code. The Python version is not balanced yet: see "What the Python version found".
+**The name, 2026-11-30.** Michael renamed the game Agar, the jelly lab cultures grow on, as it turned from a pet towards a mad scientist's bench of several cultures (`docs/decisions.md`, 24). This brief was written as Moss in a jar and still describes that first culture. The GitHub repository is `retroverse-studios/agar`. The folder here is still called `moss-jar`.
+
+**Status, 2026-11-30:** a cartridge in which LIFE moss grows, with the strip of tools: water, trim, light, warmth and the lid. No other kinds or codes on it yet. The Python version in `sims/` has all of those and is not balanced yet: see "What the Python version found". `docs/01-spec.md` says how the cartridge works and what comes next, and `docs/decisions.md` what is settled and what is open. Both are in the shape `../cartographer` uses.
+
+![The cartridge: a LIFE moss growing in the band of light](docs/img/cartridge-jar.png)
 
 **Earlier, 2026-11-29:** the brief only.
 
-The idea came from `../atari-game-ideas.md`. Moss is the lichen engineer from the Selvage, the world of `../atari-quadrant`. The pet needs none of that story to make sense.
+The idea came from `../atari-game-ideas.md`. Moss is the lichen engineer from the Selvage, the world of `../collateral`. The pet needs none of that story to make sense.
 
 ![The Python version: the jar, its glass, a band of light, and moss growing in it](docs/img/python-jar.png)
 
@@ -34,7 +38,7 @@ Half as many cells also means about half the work for a generation.
 
 The space either side is not wasted. The glass is drawn in the playfield, in blocks of four clocks, in its own colour. The light is the background's colour, changed row by row: sky above the mouth, a lighter band where the lamp is, dark below. The moss is the sprites.
 
-**The cost.** The lab kit's own picture cannot do this. A kernel that draws 48 solid pixels from cartridge RAM must sit in the fixed slice, because only that slice can see RAM. That means either a change to the kit, which Still Life shares, or a frame of this cartridge's own, as B3/S23 has. Whether glass and a light band fit in a line beside the 48 pixel draw is my estimate, not a measurement. A small test ROM should come before the spec.
+**The cost, measured on 2026-11-30.** The glass and the light fit in a line beside the 48 pixel draw. The kernel sits in the cartridge's own part of the kit's fixed slice, so the kit is unchanged, and 85 bytes of that slice are left. Three small prices: the light and the glass change a scanline off their rows, the cursor is the ball in the glass's colour, and the two lines of words under the jar still flicker.
 
 `sims/play.py --wide` shows the 96 wide jar, to compare.
 
@@ -58,7 +62,7 @@ The care:
 - **Water** drops cells into the 5 by 5 square under the cursor, about half of them, but only where a live cell is within two. An empty jar cannot be watered back to life. The can holds 4 drops and gains one every second and a half.
 - **Light** is a band 32 rows tall that the player moves up and down. A cell can be born only in light. In the dark a live cell follows the rule as usual, and also dies with odds of 1 in 128 each generation. So the moss grows toward the light and fades away from it.
 - **Trimming** clears the 3 by 3 square under the cursor.
-- **Warmth** sets how fast the generations run: at most 2, 4, 7.5 or 15 a second. A crowded jar runs slower than that, because the console has only so much time.
+- **Warmth** sets how fast the generations run: at most 1, 2 or 4 a second. A crowded jar runs slower than that, because the console has only so much time. The first brief had four settings, up to 15 a second, which the cartridge cannot reach.
 - **The lid** closes the mouth. Nothing leaves, and nothing is lost.
 
 **Health** is how many cells changed in a generation, on average over the last eight. Under 12 and the moss is asleep. Over 120 and it is boiling. In between it is content. The cartridge can count changed cells with a table of 256 bytes, a few cycles a byte.
@@ -83,23 +87,23 @@ Life is one rule out of a family. Others in the family grow differently, and one
 
 ## What the Python version found
 
-`sims/keeper.py` runs each kind many times from a random 6 by 6 spore. Two players: nobody, and a simple keeper that keeps the light on the middle of the moss, waters when it is asleep, and trims when it boils. These numbers are from 24 to 50 runs of 1,500 to 2,000 generations, about six to eight minutes of play each. The brief asked for a thousand runs a kind, and `--runs` will do that once the rules stop moving.
+`sims/keeper.py` runs each kind many times from a random 6 by 6 spore. Two players: nobody, and a simple keeper that keeps the light on the middle of the moss, waters when it is asleep, and trims when it boils. These numbers are from 30 runs of 1,500 generations, about six minutes of play each, rerun on 2026-11-30 after two bugs were fixed in the rules (`docs/decisions.md`). The worse one let half the jar sit in the dark for ever. The brief asked for a thousand runs a kind, and `--runs` will do that once the rules stop moving.
 
-1. **Left alone, a moss sleeps and almost never dies.** Life is asleep 70% of the time with nobody, and 83% of jars are still alive at the end. Whatever settles in the light stays there.
-2. **The jars are sparse.** The Life family settles at 10 to 50 cells out of about 2,700. A person who waters more will see more, but the keeper never once made a jar boil. The boiling line, 120 changes a generation, needs a greedier player to test it.
-3. **Spores are rare unless the player works for them.** With the light following the moss, Life released 0.2 spores in eight minutes. With the light kept up at the neck and water given near the top, 3.4 in six minutes, but some jars died, because the moss lower down starved in the dark. That is a real choice for the player: the score lives at the top, the moss's safety in the middle. It may be the game.
+1. **Left alone, a moss sleeps and seldom dies.** Life is asleep 66% of the time with nobody, and 86% of jars are still alive at the end. Whatever settles in the light stays there.
+2. **The jars are sparse.** Most of the Life family end with 5 to 50 cells out of about 2,700. A person who waters more will see more, but the keeper never made a Life jar boil. The boiling line, 120 changes a generation, needs a greedier player to test it.
+3. **Spores are rare unless the player works for them.** With the light following the moss, Life released 0.1 spores in a run. With the light kept up at the neck and water given near the top, 3.1, but only 60% of jars lived, because the moss lower down starved in the dark. That is a real choice for the player: the score lives at the top, the moss's safety in the middle. It may be the game.
 4. **The kinds differ a lot.**
 
 | Kind | Rule | What it did |
 | --- | --- | --- |
 | LIFE | B3/S23 | Keepable. Sleeps when left |
-| DRYLIFE | B37/S23 | Like Life, a little busier. Keepable |
+| DRYLIFE | B37/S23 | Like Life, a few more spores. Keepable |
 | HIGHLIFE | B36/S23 | Dies more often under the keeper |
 | PEDLIFE | B38/S23 | The same |
-| 2X2 | B36/S125 | The easiest: kept alive 96 to 100% of the time, content 96%. Many spores, and more lost |
+| 2X2 | B36/S125 | The easiest: kept alive in every run, content 96%. Many spores, and more lost |
 | MAZE, MAZECTRIC | B3/S12345, B3/S1234 | Never dies. Fills the jar with corridors and sleeps. With the light at the mouth it spills out of it all the time. Those are not gliders, just growth |
 | CORAL | B3/S45678 | Grows big under the keeper, dies with nobody |
-| MOVE, DAYNIGHT, LONGLIFE | B368/S245, B3678/S34678, B345/S5 | The keeper kills nearly all of them, and left alone they die or shrink to a few cells. Drop them, or give them a better keeper first |
+| MOVE, DAYNIGHT, LONGLIFE | B368/S245, B3678/S34678, B345/S5 | Most die under the keeper, and left alone they die or shrink to a few cells. Drop them, or give them a better keeper first |
 | AMOEBA | B357/S1358 | Mostly dies under the keeper, and sleeps on a few cells when left |
 
 So at least four kinds behave unlike each other and can be kept: LIFE, 2X2, MAZE and CORAL. None of the numbers settles the balance. They say what to try next.
@@ -133,7 +137,7 @@ A moss grown back from a code is the same kind, the same age, and starts from th
 
 The SaveKey stores the same 60 bits.
 
-**Still open:** a busy 6 by 6 patch is not always one that grows. The keeper's experiment should try regrowing every jar from its own code.
+**Still open:** a busy 6 by 6 patch is not often one that grows. Of 29 jars left to settle and then regrown from their own codes, none grew (`docs/decisions.md`, D).
 
 ## The risk
 
@@ -142,24 +146,25 @@ A jar that looks after itself is a screen saver. A jar that dies whatever the pl
 ## Machine
 
 - A 3E cartridge. ROM in 2K slices, RAM in 1K banks, no processor in the cartridge. No ARM chip.
-- The lab kit for its frame, controls, text and tests, if a 48 pixel picture can be added to it (see "The picture"). Read `../atari-lab-kit/KIT.md`.
+- The lab kit for its frame, controls, text and tests, with the jar's own kernel (see "The picture"). Read `kit/KIT.md`.
 - The grid needs walls, not wrapping edges, or no glider could ever leave. B3/S23 and Still Life both have walls.
-- B3/S23's second engine for the kinds of moss other than Life, with births masked by the light and fading in the dark.
+- An engine of the jar's own, six bytes a row, with births masked by the light and fading in the dark. It runs LIFE only so far. The other kinds need a count to eight, and B3/S23's second engine is the place to look.
 - The kit's two text lines under the picture hold the strip of tools and the code.
 
 ## How to prove it works
 
 The Python model is the rule book. It moves a frame at a time and uses a table of 256 bytes of noise for everything random, as the cartridge will, so the two can be compared after every frame, cell for cell.
 
-`sims/test_model.py` already checks the model itself, 37 checks:
+`sims/test_model.py` checks the model itself, 39 checks:
 
 - the engine against a plain count of neighbours, 40 generations, for every kind, 48 wide, and for Life 96 wide;
 - a glider through the open mouth is one spore, and the lid stops it, and a spore while boiling is lost;
 - a block fades in the dark and lasts in the light, and an R-pentomino in the dark never grows;
-- water does nothing in an empty jar, stays in its square, and the can empties and refills;
+- every cell can fade in the dark, at the odds the rule says;
+- water does nothing in an empty jar, stays in its square and near the moss, and the can empties and refills;
 - trim, the codes, a jar's code regrowing the jar, the same presses giving the same jar, warmth, and the cursor in the strip.
 
-To come for the cartridge, as in the brief: the cartridge against the model frame by frame; every code it shows accepted back; each kind kept alive by the keeper, at a thousand runs.
+The cartridge is checked against the model generation by generation, and its picture dot by dot (`docs/01-spec.md`, "Proof"). Still to come: every code it shows accepted back, and each kind kept alive by the keeper, at a thousand runs.
 
 ## The Python version
 
@@ -192,10 +197,10 @@ Keys in `play.py`: arrows for the stick, space for fire, 1 to 6 for a tool, C fo
 5. How many kinds of moss, and can two spores be crossed to make a third?
 6. Does a moss age and die, or last as long as it is kept?
 7. Is this a cartridge of its own, or a room in a cartridge of pastimes?
-8. Does the 48 pixel picture go into the lab kit, or does this cartridge draw its own frame?
+8. Does the 48 pixel picture go into the lab kit, or stay this cartridge's own? As built it is the cartridge's own, on an unchanged kit.
 
 ## Next step
 
-Michael plays the Python version. Then a test ROM for the 48 pixel jar with glass and light, then `docs/01-spec.md` and `docs/decisions.md`, in the shape `../atari-playtester` uses.
+Michael plays the cartridge, and answers the open questions in `docs/decisions.md` that change rules or the jar's shape. Then the kinds of moss.
 
 Writing here follows the plain-writing rules: no em dashes, plain words, sentence-case headings.

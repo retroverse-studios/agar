@@ -1,4 +1,4 @@
-"""Moss in a jar: can each kind be kept?
+"""Agar, moss in a jar: can each kind be kept?
 
     python3 sims/keeper.py                  every kind, 48 wide
     python3 sims/keeper.py --runs 100       more runs

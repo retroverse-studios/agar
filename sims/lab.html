@@ -1,0 +1,664 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agar lab</title>
+<style>
+  .lab { --k1: #3a9d4a; --k2: #d0559b; --k3: #8a6ee8; font: 13px/1.4 var(--font-sans, system-ui, sans-serif); color: var(--foreground, #1a1a1a); }
+  .lab * { box-sizing: border-box; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 10px; }
+  .lab label { display: inline-flex; gap: 5px; align-items: center; }
+  .lab select, .lab button, .lab input { font: inherit; color: inherit; }
+  .lab select, .lab button { background: var(--secondary, #f0f0f0); border: 1px solid var(--border, #ccc); border-radius: var(--radius, 6px); padding: 4px 9px; }
+  .lab button { cursor: pointer; }
+  .lab button[aria-pressed="true"] { background: var(--primary, #2457c5); color: var(--primary-foreground, #fff); border-color: transparent; }
+  .tools { display: flex; flex-wrap: wrap; gap: 4px; }
+  .muted { color: var(--muted-foreground, #666); }
+  .main { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+  .left { width: 280px; }
+  .right { flex: 1 1 300px; min-width: 260px; position: relative; }
+  .lab canvas { display: block; }
+  #vessel { width: 280px; height: 320px; border-radius: var(--radius, 6px); touch-action: none; cursor: crosshair; }
+  #twin { width: 112px; height: 128px; border-radius: 4px; }
+  .twinrow { display: flex; gap: 10px; margin-top: 10px; align-items: flex-start; }
+  .chart { width: 100%; height: 170px; touch-action: pan-y; }
+  h3 { font-size: 13px; margin: 0 0 2px; font-weight: 600; }
+  .key { display: inline-flex; align-items: center; gap: 5px; margin-right: 12px; }
+  .swatch { width: 18px; height: 0; border-top: 3px solid var(--c); }
+  .swatch.dash { border-top: 2px dashed var(--muted-foreground, #666); }
+  #stats { margin: 4px 0 10px; font-variant-numeric: tabular-nums; }
+  #tip { position: absolute; pointer-events: none; background: var(--popover, #fff); border: 1px solid var(--border, #ccc); border-radius: 6px; padding: 5px 8px; font-size: 12px; display: none; white-space: nowrap; z-index: 2; }
+  #notes { margin: 4px 0 0; padding-left: 18px; }
+  #creature { padding: 8px 10px; border: 1px solid var(--border, #ccc); border-radius: var(--radius, 6px); }
+  .card { padding: 10px 12px; border: 1px solid var(--border, #ccc); border-radius: var(--radius, 6px); margin-bottom: 10px; }
+  .card p { margin: 0 0 8px; }
+  .lab table { border-collapse: collapse; font-variant-numeric: tabular-nums; margin-top: 6px; }
+  .lab th, .lab td { text-align: right; padding: 2px 10px 2px 0; border-bottom: 1px solid var(--border, #ddd); }
+  .lab th:last-child, .lab td:last-child { text-align: left; }
+  .over { color: var(--destructive, #b42318); font-weight: 600; }
+  .primary { background: var(--primary, #2457c5) !important; color: var(--primary-foreground, #fff) !important; border-color: transparent !important; }
+  .lab button:disabled { opacity: 0.45; cursor: default; }
+  .lab.quest .free { display: none !important; }
+  .lab:not(.quest) .quest-only { display: none !important; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="lab quest">
+  <div class="row"><span class="tools" id="modes"><button data-mode="quest" aria-pressed="true">Challenges</button><button data-mode="free" aria-pressed="false">Free lab</button></span></div>
+  <div class="card quest-only">
+    <div class="row"><label>Challenge <select id="challenge"></select></label><span id="budget"></span></div>
+    <p id="goal"></p>
+    <div class="row">
+      <label>Eats <select id="qdiet"><option value="moss">moss</option><option value="mites">mites</option><option value="both">both (+2)</option></select></label>
+      <label>Appetite <select id="qeat"><option value="0.125">1 in 8 (1)</option><option value="0.25" selected>1 in 4 (2)</option><option value="0.5">1 in 2 (3)</option><option value="1">always (4)</option></select></label>
+      <label>Dies <select id="qdie"><option value="0.5">1 in 2 (1)</option><option value="0.25" selected>1 in 4 (2)</option><option value="0.125">1 in 8 (3)</option><option value="0.0625">1 in 16 (4)</option></select></label>
+      <label>Release <select id="qpatch"><option value="1">1 patch</option><option value="5">5 patches (+1)</option></select></label>
+    </div>
+    <div class="row" style="margin-bottom:0">
+      <label>My guess: <select id="guess"><option value="">–</option><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select> of 5 dishes will pass</label>
+      <button id="trials" class="primary">Time lapse: test 5 dishes</button>
+      <button id="watch">Watch one dish</button>
+    </div>
+    <div id="result" aria-live="polite"></div>
+  </div>
+  <div class="row free">
+    <label>Culture <select id="culture">
+      <option value="LIFE">Life</option><option value="2X2">2X2</option><option value="MAZE">Maze</option>
+      <option value="CORAL">Coral</option><option value="MITES" selected>Moss and mites</option>
+      <option value="RPS">Rock, paper, scissors</option><option value="WAR">Red against blue</option>
+    </select></label>
+    <label>Vessel <select id="shape"><option value="jar">Jar</option><option value="flask">Flask</option><option value="dish">Petri dish</option><option value="small">Small flask (faster)</option></select></label>
+  </div>
+  <div class="row">
+    <button id="run">Pause</button><button id="step" class="free">Step</button><button id="reset" class="free">New culture</button>
+    <label>Speed <input id="speed" type="range" min="1" max="120" value="10" style="width:90px"></label>
+  </div>
+  <div class="row free">
+    <span class="muted">Interfere:</span>
+    <span class="tools" id="tools">
+      <button data-tool="water">Water</button><button data-tool="sow">Sow</button><button data-tool="trim">Trim</button>
+      <button data-tool="mites">Add mites</button><button data-tool="beast">Place creature</button><button data-tool="light">Move light</button>
+    </span>
+    <label><input id="allLight" type="checkbox"> Light everywhere</label>
+    <label id="lidWrap"><input id="lid" type="checkbox"> Lid on</label>
+  </div>
+  <div class="row free">
+    <span class="muted">Experiment:</span>
+    <label>Length <select id="length"><option value="200">200 steps</option><option value="400" selected>400 steps</option><option value="800">800 steps</option><option value="0">no limit</option></select></label>
+    <label>Update <select id="half"><option value="0">every row, every step</option><option value="1">half the rows each step (faster)</option></select></label>
+    <button id="lapse">Time lapse to the end</button>
+  </div>
+  <div class="muted free" id="estimate" style="margin:-4px 0 10px"></div>
+  <div class="row free" id="rates">
+    <label><span id="rl1">Moss spreads</span> <select id="grow"></select></label>
+    <label><span id="rl2">Mites eat</span> <select id="eat"></select></label>
+    <label><span id="rl3">Mites die</span> <select id="die"></select></label>
+    <label id="needWrap">Gives way to <select id="need"><option value="1">1 neighbour that beats it</option><option value="2">2 neighbours</option><option value="3">3 neighbours (spirals)</option></select></label>
+    <label id="edgeWrap">Red's edge <select id="edge"><option value="none">none, a fair fight</option><option value="tough">a little tougher</option><option value="spread">spreads twice as fast</option></select></label>
+  </div>
+  <div class="row free" id="creature">
+    <b>Mad science:</b>
+    <label>Creature <select id="preset"><option value="glutton">Glutton</option><option value="oldtimer">Old timer</option><option value="hunter">Hunter</option><option value="chimera">Chimera</option><option value="own">My own</option></select></label>
+    <label>Eats <select id="diet"><option value="moss">moss</option><option value="mites">mites</option><option value="both">both</option></select></label>
+    <label>Appetite <select id="beat"></select></label>
+    <label>Dies <select id="bdie"></select></label>
+    <button id="release">Release it</button>
+  </div>
+  <div id="stats"></div>
+  <div class="main">
+    <div class="left">
+      <canvas id="vessel" aria-label="Your vessel. Click or drag to use the chosen tool."></canvas>
+      <div class="twinrow">
+        <canvas id="twin" aria-label="The same culture, left alone"></canvas>
+        <div>
+          <h3>Left alone</h3>
+          <div class="muted free">A copy taken just before you first interfered. Same luck, no hands.</div>
+          <div class="muted quest-only">The same jar with no creature released.</div>
+          <button id="refork" class="free" style="margin-top:6px">Copy mine again</button>
+        </div>
+      </div>
+    </div>
+    <div class="right">
+      <h3>Living cells</h3>
+      <div id="legend"></div>
+      <canvas id="pop" class="chart"></canvas>
+      <div class="free">
+        <h3 id="title2" style="margin-top:12px"></h3>
+        <div class="muted" id="sub2"></div>
+        <canvas id="second" class="chart"></canvas>
+      </div>
+      <div id="tip"></div>
+    </div>
+  </div>
+  <div id="notesWrap" hidden><h3 style="margin-top:12px">Lab notes</h3><ol id="notes" reversed></ol></div>
+  <p class="muted quest-only">A jar of moss and mites is left to settle, then your creature is released. Each dish runs for 800 steps. Points: stronger appetite and longer life cost more.</p>
+  <p class="muted free">The Atari figures are guesses from one measured test, to show which settings cost what. Rock, paper, scissors: each kind is beaten by the next, rock by paper, paper by scissors, scissors by rock. Red against blue: a cell touching the other colour may die.</p>
+  <p class="muted free">Click or drag in the vessel to use a tool. Water only takes beside living moss, and Sow drops cells anywhere. Letters along the top of a plot mark when you did: W water, S sow, T trim, M mites, ★ creature, L light, R rates, C lid.</p>
+</div>
+
+<script id="core">
+// The rules, with no page in them, so they can be checked apart from it.
+const W = 48, ROWS = 62, LIGHT_H = 32, AIR = 4;
+const RULES = { LIFE: ["3", "23"], "2X2": ["36", "125"], MAZE: ["3", "12345"], CORAL: ["3", "45678"] };
+// Creatures you can build: what they eat, the chance they take a neighbour, the chance they die.
+const CREATURES = {
+  glutton: { name: "Glutton", moss: true, mites: false, eat: 1, die: 0.25 },
+  oldtimer: { name: "Old timer", moss: true, mites: false, eat: 0.5, die: 0.0625 },
+  hunter: { name: "Hunter", moss: false, mites: true, eat: 0.5, die: 0.25 },
+  chimera: { name: "Chimera", moss: true, mites: true, eat: 1, die: 0.125 },
+};
+function span(row, y) {                       // [first, past the last] column inside the vessel
+  const c = w => [24 - w / 2, 24 + w / 2];
+  if (row === "jar") {
+    if (y < 10) return c(24);
+    if (y < 14) { let h = 12 + Math.floor(12 * (y - 9) / 4); h -= h % 4; return c(2 * h); }
+    return c(48);
+  }
+  if (row === "flask") return c(y < 20 ? 24 : y < 30 ? 32 : y < 40 ? 40 : 48);
+  if (row === "small") return y < 10 ? c(16) : y < 40 ? c(32) : [0, 0];
+  if (y < 9 || y > 57) return [0, 0];
+  const half = Math.sqrt(Math.max(0, 24.5 ** 2 - (y - 33) ** 2));
+  return c(Math.min(48, Math.max(16, 8 * Math.round(2 * half / 8))));
+}
+function makeMask(shape, lidOn) {
+  const m = new Uint8Array(W * ROWS);
+  for (let y = 0; y < ROWS; y++) {
+    if (lidOn && shape !== "dish" && y <= AIR) continue;
+    const [a, b] = span(shape, y);
+    for (let x = a; x < b; x++) m[y * W + x] = 1;
+  }
+  return m;
+}
+// Luck: the same for the same step and cell, so two copies differ only by what was done to them.
+function luck(seed, step, i, k) {
+  let h = seed ^ Math.imul(step + 1, 0x9E3779B1) ^ Math.imul(i + 7, 0x85EBCA6B) ^ Math.imul(k + 3, 0xC2B2AE35);
+  h = Math.imul(h ^ (h >>> 16), 0x7FEB352D); h = Math.imul(h ^ (h >>> 15), 0x846CA68B);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+// Cultures with more than one kind: the names of kinds 1, 2 and 3, and their starting chances.
+const KINDS = { MITES: ["Moss", "Mites", "Creature"], RPS: ["Rock", "Paper", "Scissors"], WAR: ["Red", "Blue"] };
+const RATES = { MITES: { grow: 0.125, eat: 0.5, die: 0.25 }, RPS: { grow: 0.25, eat: 1, die: 0, need: 3 }, WAR: { grow: 0.25, eat: 0.5, die: 0, edge: "none" } };
+function create(culture, shape, seed) {
+  const s = { culture, shape, seed, step: 0, light: 22, allLight: culture in KINDS, lidOn: false, half: false,
+              rates: { ...(RATES[culture] || RATES.MITES) }, beast: { ...CREATURES.glutton }, g: new Uint8Array(W * ROWS),
+              mask: makeMask(shape, false), recent: [], changed: 0, spores: 0, drops: 0 };
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x, r = luck(seed, -1, i, 0);
+    if (!s.mask[i]) continue;
+    if (culture === "MITES") s.g[i] = r < 0.2 ? 1 : r > 0.98 ? 2 : 0;
+    else if (culture === "RPS") s.g[i] = 1 + Math.floor(r * 3);
+    else if (culture === "WAR") s.g[i] = r < 0.3 ? (x < 24 ? 1 : 2) : 0;
+    else if (x >= 14 && x < 34 && y >= 28 && y < 48) s.g[i] = r < (culture === "CORAL" ? 0.6 : 0.35) ? 1 : 0;
+  }
+  return s;
+}
+function clone(s) { return { ...s, rates: { ...s.rates }, beast: { ...s.beast }, g: s.g.slice(), mask: s.mask.slice(), recent: s.recent.slice() }; }
+const lit = (s, y) => s.allLight || y < AIR || (y >= s.light && y < s.light + LIGHT_H);
+function count(s) { const n = [0, 0, 0, 0]; for (const v of s.g) n[v]++; return { moss: n[1], mites: n[2], beasts: n[3] }; }
+function mood(s) {
+  if (!s.g.some(v => v)) return "DEAD";
+  if (!s.recent.length) return "CONTENT";
+  const sum = s.recent.reduce((a, b) => a + b, 0), n = s.recent.length;
+  return sum < 12 * n ? "ASLEEP" : sum > 120 * n ? "BOILING" : "CONTENT";
+}
+function stepOnce(s) {
+  const old = s.g, next = new Uint8Array(W * ROWS), before = mood(s);
+  const rule = RULES[s.culture];
+  for (let y = 0; y < ROWS; y++) {
+    if (s.half && (y + s.step) % 2) { next.set(old.subarray(y * W, y * W + W), y * W); continue; }  // this row rests this step
+    const light = lit(s, y);
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      if (!s.mask[i]) continue;
+      let moss = 0, mites = 0, beasts = 0;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if ((!dx && !dy) || x + dx < 0 || x + dx >= W || y + dy < 0 || y + dy >= ROWS) continue;
+        const v = old[i + dy * W + dx];
+        if (v === 1) moss++; else if (v === 2) mites++; else if (v === 3) beasts++;
+      }
+      const v = old[i];
+      if (rule) {
+        const [born, survive] = rule;
+        if (v) next[i] = survive.includes(String(moss)) && (light || luck(s.seed, s.step, i, 1) >= 1 / 128) ? 1 : 0;
+        else next[i] = light && born.includes(String(moss)) ? 1 : 0;
+      } else if (s.culture === "RPS") {
+        // Each kind beats the next: rock (1) loses to paper (2), paper to scissors (3), scissors to rock.
+        const n = [0, moss, mites, beasts], r = luck(s.seed, s.step, i, 2);
+        if (v === 0) {
+          const near = [1, 2, 3].filter(k => n[k]);
+          next[i] = light && near.length && r < s.rates.grow ? near[Math.floor(luck(s.seed, s.step, i, 3) * near.length)] : 0;
+        } else {
+          const beater = v % 3 + 1;
+          next[i] = n[beater] >= s.rates.need && r < s.rates.eat ? beater : luck(s.seed, s.step, i, 6) < s.rates.die ? 0 : v;
+        }
+      } else if (s.culture === "WAR") {
+        // Two kinds spread into empty cells. A cell touching the other kind may die.
+        const n = [0, moss, mites], r = luck(s.seed, s.step, i, 2);
+        if (v === 0) {
+          const near = [1, 2].filter(k => n[k]);
+          const k = near.length ? near[Math.floor(luck(s.seed, s.step, i, 3) * near.length)] : 0;      // red's edge, if any:
+          const grow = k === 1 && s.rates.edge === "spread" ? Math.min(1, 2 * s.rates.grow) : s.rates.grow;   // spreads twice as fast
+          next[i] = light && k && r < grow ? k : 0;
+        } else {
+          const kill = v === 1 && s.rates.edge === "tough" ? s.rates.eat * 0.875 : s.rates.eat;     // or dies an eighth less often
+          next[i] = (n[3 - v] && r < kill) || luck(s.seed, s.step, i, 6) < s.rates.die ? 0 : v;
+        }
+      } else {
+        const r = luck(s.seed, s.step, i, 2), b = s.beast;
+        const taken = beasts && ((v === 1 && b.moss) || (v === 2 && b.mites)) && luck(s.seed, s.step, i, 4) < b.eat;
+        if (v === 0) next[i] = light && moss && r < s.rates.grow ? 1 : 0;
+        else if (v === 3) next[i] = luck(s.seed, s.step, i, 6) < b.die ? 0 : 3;
+        else if (taken) next[i] = 3;
+        else if (v === 1) next[i] = mites && r < s.rates.eat ? 2 : 1;
+        else next[i] = r < s.rates.die ? 0 : 2;
+      }
+    }
+  }
+  if (rule && !s.lidOn && s.shape !== "dish" && next.subarray(0, W).some(v => v)) {
+    next.fill(0, 0, AIR * W);
+    if (before === "CONTENT") s.spores++;
+  }
+  let changed = 0;
+  for (let i = 0; i < next.length; i++) if (next[i] !== old[i]) changed++;
+  s.g = next; s.changed = changed; s.step++;
+  s.recent.push(Math.min(255, changed)); if (s.recent.length > 8) s.recent.shift();
+}
+function use(s, tool, cx, cy) {
+  if (tool === "light") { s.light = Math.max(AIR, Math.min(ROWS - LIGHT_H, cy - LIGHT_H / 2)); return; }
+  const r = tool === "trim" || tool === "mites" ? 1 : 2, before = s.g.slice(), n = s.drops++;
+  for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) {
+    if (x < 0 || x >= W || y < 0 || y >= ROWS) continue;
+    const i = y * W + x;
+    if (!s.mask[i]) continue;
+    const half = luck(s.seed, n, i, 5) < 0.5;
+    if (tool === "trim") s.g[i] = 0;
+    else if (tool === "mites") { if (half) s.g[i] = 2; }
+    else if (tool === "beast") { if (half) s.g[i] = 3; }
+    else if (half && !before[i]) {
+      let near = tool === "sow";
+      for (let dy = -2; dy <= 2 && !near; dy++) for (let dx = -2; dx <= 2; dx++)
+        if (x + dx >= 0 && x + dx < W && y + dy >= 0 && y + dy < ROWS && before[i + dy * W + dx] === 1) { near = true; break; }
+      if (near) s.g[i] = 1;
+    }
+  }
+}
+function setLid(s, on) {
+  s.lidOn = on; s.mask = makeMask(s.shape, on);
+  for (let i = 0; i < s.g.length; i++) if (!s.mask[i]) s.g[i] = 0;
+}
+// ---- challenges: build one creature, release it into a settled jar, and see.
+// Every one was checked against all 96 designs; each can be solved within its points.
+const WARM = 150, LIMIT = 800, SPOTS = [[24, 36], [12, 24], [36, 24], [12, 48], [36, 48]];
+const POINTS = { eat: { 0.125: 1, 0.25: 2, 0.5: 3, 1: 4 }, die: { 0.5: 1, 0.25: 2, 0.125: 3, 0.0625: 4 }, both: 2, five: 1 };
+const cost = d => POINTS.eat[d.eat] + POINTS.die[d.die] + (d.moss && d.mites ? POINTS.both : 0) + (d.patches === 5 ? POINTS.five : 0);
+const CHALLENGES = [
+  { name: "Gardener", budget: 6, need: 4, goal: "End with moss alive, and half as much again as in an untouched jar.", won: r => r.moss > 0 && r.late >= 1.5 * r.lateAlone },
+  { name: "Pest control", budget: 6, need: 4, goal: "Get rid of the mites and keep the moss alive.", won: r => !r.mites && r.moss > 0 },
+  { name: "Top dog", budget: 7, need: 3, goal: "Keep all three alive, with your creature the most numerous.", won: r => r.moss > 0 && r.mites > 0 && r.beasts > r.mites && r.beasts > r.moss },
+  { name: "Total wipeout", budget: 8, need: 3, goal: "Leave nothing alive.", won: r => !r.moss && !r.mites && !r.beasts },
+  { name: "Clean getaway", budget: 9, need: 3, goal: "Remove the mites, have your creature die out too, and leave the moss.", won: r => !r.mites && !r.beasts && r.moss > 0 },
+  { name: "Speed run", budget: 10, need: 4, goal: "Kill all the moss within 150 steps.", won: r => r.mossGone !== null && r.mossGone <= 150 },
+];
+function settled(seed) { const s = create("MITES", "jar", seed); for (let i = 0; i < WARM; i++) stepOnce(s); return s; }
+function releaseInto(s, d) {
+  s.beast = { name: "Your creature", moss: d.moss, mites: d.mites, eat: d.eat, die: d.die };
+  for (let k = 0; k < d.patches; k++) use(s, "beast", ...SPOTS[k]);
+}
+const tracker = () => ({ t: 0, moss: 0, mites: 0, beasts: 0, mossGone: null, mitesGone: null, creatureGone: null, late: 0, lateAlone: 0, sum: 0, sumAlone: 0, n: 0 });
+function track(r, s, alone) {
+  const c = count(s); r.t++; Object.assign(r, c);
+  if (r.mossGone === null && !c.moss) r.mossGone = r.t;
+  if (r.mitesGone === null && !c.mites) r.mitesGone = r.t;
+  if (r.creatureGone === null && !c.beasts) r.creatureGone = r.t;
+  if (r.t > LIMIT - 200) { r.sum += c.moss; r.sumAlone += count(alone).moss; r.n++; r.late = r.sum / r.n; r.lateAlone = r.sumAlone / r.n; }
+}
+function trial(d, seed) {                     // one dish, start to finish
+  const s = settled(seed), alone = clone(s), r = tracker();
+  releaseInto(s, d);
+  while (r.t < LIMIT) { stepOnce(s); stepOnce(alone); track(r, s, alone); if (!r.moss && !r.mites && !r.beasts) break; }
+  return r;
+}
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+let notes = [];
+let mine, alone, forked, history, marks, running = true, tool = "water", seed = 7, carry = 0, last = 0, hover = null;
+let KEEP = 300, quest = true, watching = null, busy = false;
+const solved = new Set(), attempts = CHALLENGES.map(() => 0);
+const LETTER = { water: "W", sow: "S", trim: "T", mites: "M", beast: "★", light: "L", rates: "R", lid: "C" };
+const CHANCE = [[0.0625, "1 in 16"], [0.125, "1 in 8"], [0.25, "1 in 4"], [0.5, "1 in 2"], [1, "always"]];
+for (const [v, t] of CHANCE.slice(1)) $("beat").add(new Option(t, v));
+for (const [v, t] of CHANCE.slice(0, 4)) $("bdie").add(new Option(t, v));
+function showCreature(b) {
+  $("diet").value = b.moss && b.mites ? "both" : b.mites ? "mites" : "moss"; $("beat").value = b.eat; $("bdie").value = b.die;
+}
+function describe() {
+  const word = v => CHANCE.find(c => c[0] === v)[1];
+  return `${mine.beast.name} (eats ${mine.beast.moss && mine.beast.mites ? "both" : mine.beast.moss ? "moss" : "mites"}, appetite ${word(mine.beast.eat)}, dies ${word(mine.beast.die)})`;
+}
+function note(text) { notes.unshift(`Step ${mine.step}: ${text}`); notes.length = Math.min(notes.length, 8); }
+for (const id of ["grow", "eat", "die"]) {
+  for (const [v, t] of [[0, "never"], [0.0625, "1 in 16"], [0.125, "1 in 8"], [0.25, "1 in 4"], [0.5, "1 in 2"], [1, "always"]]) $(id).add(new Option(t, v));
+}
+// Each culture's look: chart colours (checked for colour-blind readers), cell colours, and words.
+const LOOK = {
+  MITES: { chart: ["#3a9d4a", "#d0559b", "#8a6ee8"], cells: ["#6fd26f", "#e764a8", "#b79cff"], rates: ["Moss spreads", "Mites eat", "Mites die"],
+           tools: { sow: "Sow", mites: "Add mites", beast: "Place creature" } },
+  RPS: { chart: ["#3a9d4a", "#d0559b", "#8a6ee8"], cells: ["#6fd26f", "#e764a8", "#b79cff"], rates: ["Spreads", "Takes over", "Dies"],
+         tools: { sow: "Add rock", mites: "Add paper", beast: "Add scissors" } },
+  WAR: { chart: ["#d64545", "#3d7fe0"], cells: ["#ff6a6a", "#63a2ff"], rates: ["Spreads", "Touching kills", "Dies"],
+         tools: { sow: "Add red", mites: "Add blue" } },
+};
+const look = () => LOOK[mine.culture] || LOOK.MITES;
+const names = () => KINDS[mine.culture] || ["Moss"];
+const SLOT = ["moss", "mites", "beasts"];           // history keys for kinds 1, 2 and 3
+// What one generation might cost an Atari 2600, from the moss-and-mites test in 6502 (about 2,000 cycles a busy row
+// of 6 bytes) and the jar's Life engine (about 2,300). The others are guesses from how much each must ask:
+// "is any neighbour X" is cheap, "how many neighbours are X" needs adding up and costs more.
+const ROW_CYCLES = { MITES: 2000, MITES3: 2700, RPS: 2700, RPS3: 3600, WAR: 2000, LIFE: 2300 };
+function estimate() {
+  const kind = mine.culture === "MITES" && made() ? "MITES3" : mine.culture === "RPS" && mine.rates.need > 1 ? "RPS3" : ROW_CYCLES[mine.culture] ? mine.culture : mine.culture in RULES && mine.culture !== "LIFE" ? null : "LIFE";
+  const perRow = kind ? ROW_CYCLES[kind] : 2300 * 1.35;
+  let cycles = 0;
+  for (let y = 0; y < ROWS; y++) { const [a, b] = span(mine.shape, y); if (b > a) cycles += perRow * Math.ceil((b - a) / 8) / 6; }
+  if (mine.half) cycles /= 2;
+  const rate = budget => 60 / Math.max(1, Math.ceil(cycles / budget));
+  const on = rate(7000), off = rate(18000), len = Number($("length").value) || 400;
+  const time = n => n < 60 ? `${Math.round(n)} s` : `${Math.floor(n / 60)} min ${Math.round(n % 60)} s`;
+  $("estimate").textContent = `On an Atari 2600, a guess: about ${on.toFixed(1)} steps a second with the picture on, ${off.toFixed(1)} in time lapse. `
+    + `${len} steps would take ${time(len / on)} watching, ${time(len / off)} in time lapse.`;
+}
+function record() {
+  const a = count(mine), b = count(alone);
+  const was = history[history.length - 1];
+  if (was && mine.culture in KINDS) names().forEach((n, k) => {
+    if (was[SLOT[k]] && !a[SLOT[k]]) note(mine.culture !== "MITES" ? `${n.toLowerCase()} is gone.` : ["the moss is gone.", "the mites are gone.", "your creature has died out."][k]);
+  });
+  history.push({ step: mine.step, moss: a.moss, mites: a.mites, beasts: a.beasts, changed: mine.changed,
+                 moss2: forked ? b.moss : null, mites2: forked ? b.mites : null, beasts2: forked ? b.beasts : null, changed2: forked ? alone.changed : null });
+  if (history.length > KEEP) history.shift();
+}
+function restart() {
+  mine = create($("culture").value, $("shape").value, seed); alone = clone(mine); forked = false; history = []; marks = []; notes = [];
+  const multi = mine.culture in KINDS, lk = look();
+  mine.half = alone.half = $("half").value === "1";
+  $("allLight").checked = mine.allLight; $("lid").checked = false;
+  $("lidWrap").hidden = mine.shape === "dish";
+  $("rates").hidden = !multi; $("edgeWrap").hidden = mine.culture !== "WAR"; $("edge").value = "none";
+  $("needWrap").hidden = mine.culture !== "RPS"; $("need").value = mine.rates.need || 3;
+  ["rl1", "rl2", "rl3"].forEach((id, k) => $(id).textContent = lk.rates[k]);
+  for (const id of ["grow", "eat", "die"]) $(id).value = mine.rates[id];
+  lk.chart.forEach((c, k) => document.querySelector(".lab").style.setProperty(`--k${k + 1}`, c));
+  for (const b of $("tools").children) {
+    const t = b.dataset.tool;
+    b.hidden = multi ? !(t in lk.tools || t === "trim" || t === "light") : (t === "mites" || t === "beast");
+    b.textContent = multi && lk.tools[t] ? lk.tools[t] : { water: "Water", sow: "Sow", trim: "Trim", light: "Move light" }[t];
+  }
+  $("creature").hidden = mine.culture !== "MITES"; $("preset").value = "glutton"; showCreature(mine.beast);
+  if (document.querySelector(`[data-tool="${tool}"]`).hidden) pick(multi ? "sow" : "water");
+  record(); draw();
+}
+function interfere(kind) {
+  if (!forked) { alone = clone(mine); forked = true; }
+  const m = marks[marks.length - 1];
+  if (!m || m.kind !== kind || mine.step - m.until > 6) marks.push({ kind, step: mine.step, until: mine.step });
+  else m.until = mine.step;
+}
+function advance() { stepOnce(mine); stepOnce(alone); record(); }
+const target = () => Number($("length").value) || Infinity;
+function finished() {
+  if (mine.step < target()) return false;
+  running = false; $("run").textContent = "Run"; note(`the experiment is over: ${describeEnd()}.`); return true;
+}
+function describeEnd() {
+  const c = count(mine), n = names();
+  const left = n.filter((_, k) => c[SLOT[k]]);
+  return left.length ? `${left.map(x => `${x.toLowerCase()} ${c[SLOT[n.indexOf(x)]]}`).join(", ")} left` : "nothing is left alive";
+}
+let lapsing = false;
+function lapse() {                               // the sums with no drawing, as the console would do with the picture off
+  if (lapsing) return;
+  const end = Number($("length").value) ? Number($("length").value) : mine.step + 400;
+  if (mine.step >= end) { note("the experiment is already over: choose a longer one, or start a new culture."); draw(); return; }
+  lapsing = true; running = false; $("run").textContent = "Run"; $("lapse").disabled = true;
+  const chunk = () => {
+    for (let i = 0; i < 40 && mine.step < end; i++) advance();
+    $("stats").innerHTML = `Time lapse: step ${mine.step} of ${end}. The picture is off.`;
+    if (mine.step < end) return setTimeout(chunk, 0);
+    lapsing = false; $("lapse").disabled = false; note(`time lapse to step ${end}: ${describeEnd()}.`); draw();
+  };
+  chunk();
+}
+function pick(t) { tool = t; for (const b of $("tools").children) b.setAttribute("aria-pressed", b.dataset.tool === t); }
+
+// ---- drawing
+const css = name => getComputedStyle(document.querySelector(".lab")).getPropertyValue(name).trim();
+function fit(canvas) {
+  const r = canvas.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  if (canvas.width !== Math.round(r.width * d)) { canvas.width = Math.round(r.width * d); canvas.height = Math.round(r.height * d); }
+  const c = canvas.getContext("2d"); c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, r.width, r.height);
+  return [c, r.width, r.height];
+}
+function drawVessel(canvas, s) {
+  const [c, w] = fit(canvas), u = w / 56;
+  const box = (x, y, bw, col) => { c.fillStyle = col; const l = Math.round((x + 4) * u), t = Math.round(y * u); c.fillRect(l, t, Math.round((x + 4 + bw) * u) - l, Math.round((y + 1) * u) - t); };
+  for (let y = 0; y < 64; y++) box(-4, y, 56, y < AIR && s.shape !== "dish" ? "#001c88" : lit(s, y) ? "#3b4212" : "#000");
+  const inside = (cx, y) => { if (y < 0 || y >= ROWS) return false; for (let x = Math.max(0, cx); x < Math.min(W, cx + 4); x++) if (s.mask[y * W + x]) return true; return false; };
+  for (let y = s.shape === "dish" ? 0 : AIR; y < 64; y++) for (let cx = -4; cx < 52; cx += 4) {
+    const floor = (s.shape === "jar" || s.shape === "flask") && y >= ROWS;
+    let near = false;
+    if (!floor && !inside(cx, y)) for (let dy = -1; dy <= 1; dy++) for (const dx of [-4, 0, 4]) near = near || inside(cx + dx, y + dy);
+    if (floor || near) box(cx, y, 4, "#65a0e1");
+  }
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x < W; x++) {
+    const v = s.g[y * W + x];
+    if (v) box(x, y, 1, (LOOK[s.culture] || LOOK.MITES).cells[v - 1]);
+  }
+}
+const nice = v => { const p = 10 ** Math.floor(Math.log10(v)); return [1, 1.2, 1.6, 2, 2.4, 3, 4, 5, 6, 8, 10].map(k => k * p).find(k => k >= v); };
+function frameChart(c, w, h, max, xs) {
+  const L = 36, R = 6, T = 16, B = 18;
+  const X = step => L + (w - L - R) * (step - xs[0]) / Math.max(40, xs[1] - xs[0]);
+  const Y = v => T + (h - T - B) * (1 - v / max);
+  c.font = "11px system-ui, sans-serif"; c.strokeStyle = css("--border") || "#ddd"; c.fillStyle = css("--muted-foreground") || "#666"; c.lineWidth = 1;
+  for (const v of [0, max / 2, max]) { c.beginPath(); c.moveTo(L, Y(v)); c.lineTo(w - R, Y(v)); c.stroke(); c.textAlign = "right"; c.fillText(Math.round(v), L - 5, Y(v) + 4); }
+  c.textAlign = "left"; c.fillText("step " + xs[0], L, h - 4); c.textAlign = "right"; c.fillText(xs[1], w - R, h - 4);
+  c.textAlign = "center";
+  for (const m of marks) if (m.step >= xs[0]) {
+    c.globalAlpha = 0.45; c.beginPath(); c.moveTo(X(m.step), T - 4); c.lineTo(X(m.step), h - B); c.strokeStyle = css("--muted-foreground") || "#666"; c.stroke();
+    c.globalAlpha = 1; c.fillText(LETTER[m.kind], X(m.step), 9);
+  }
+  return [X, Y];
+}
+function line(c, pts, colour, dashed) {
+  c.strokeStyle = colour; c.lineWidth = dashed ? 1.5 : 2; c.setLineDash(dashed ? [4, 3] : []); c.beginPath();
+  let on = false;
+  for (const [x, y] of pts) { if (y === null) { on = false; continue; } on ? c.lineTo(x, y) : c.moveTo(x, y); on = true; }
+  c.stroke(); c.setLineDash([]);
+}
+function series(c, X, Y, key, colour, dashed) { line(c, history.map(p => [X(p.step), p[key] === null ? null : Y(p[key])]), colour, dashed); }
+function crosshair(c, X, h) {
+  if (!hover) return;
+  c.strokeStyle = css("--foreground") || "#222"; c.globalAlpha = 0.5; c.lineWidth = 1; c.beginPath(); c.moveTo(X(hover.step), 16); c.lineTo(X(hover.step), h - 18); c.stroke(); c.globalAlpha = 1;
+}
+const geometry = {};
+const made = () => history.some(p => p.beasts || p.beasts2);
+function draw() {
+  drawVessel($("vessel"), mine); drawVessel($("twin"), alone);
+  const mites = mine.culture in KINDS, moss = css("--k1"), mite = css("--k2"), n = names();
+  const xs = [history[0].step, history[history.length - 1].step];
+  const top = keys => nice(Math.max(10, ...history.flatMap(p => keys.map(k => p[k] || 0))));
+  {
+    const [c, w, h] = fit($("pop")), [X, Y] = frameChart(c, w, h, top(["moss", "mites", "beasts", "moss2", "mites2", "beasts2"]), xs);
+    geometry.pop = { X, xs };
+    series(c, X, Y, "moss2", moss, true); series(c, X, Y, "moss", moss);
+    if (mites) { series(c, X, Y, "mites2", mite, true); series(c, X, Y, "mites", mite); }
+    if (made() || mine.culture === "RPS") { series(c, X, Y, "beasts2", css("--k3"), true); series(c, X, Y, "beasts", css("--k3")); }
+    crosshair(c, X, h);
+  }
+  const [c, w, h] = fit($("second"));
+  if (mites) {
+    $("title2").textContent = `${n[1]} against ${n[0].toLowerCase()}`;
+    $("sub2").textContent = `Right is more ${n[0].toLowerCase()}, up is more ${n[1].toLowerCase()}. Loops are the two chasing each other.`;
+    const mx = top(["moss", "moss2"]), my = top(["mites", "mites2"]), X = v => 36 + (w - 48) * v / mx, Y = v => 10 + (h - 30) * (1 - v / my);
+    c.font = "11px system-ui, sans-serif"; c.strokeStyle = css("--border") || "#ddd"; c.fillStyle = css("--muted-foreground") || "#666";
+    c.strokeRect(36, 10, w - 48, h - 30); c.textAlign = "right"; c.fillText(my, 31, 18); c.fillText(0, 31, h - 20); c.fillText(mx + " " + n[0].toLowerCase(), w - 12, h - 5); c.textAlign = "left"; c.fillText("0", 36, h - 5);
+    line(c, history.map(p => p.moss2 === null ? [0, null] : [X(p.moss2), Y(p.mites2)]), css("--muted-foreground") || "#888", true);
+    line(c, history.map(p => [X(p.moss), Y(p.mites)]), moss);
+    const p = hover || history[history.length - 1];
+    c.fillStyle = mite; c.beginPath(); c.arc(X(p.moss), Y(p.mites), 5, 0, 7); c.fill();
+    geometry.second = null;
+  } else {
+    $("title2").textContent = "Cells changed each step";
+    $("sub2").textContent = "Under 12 on average the moss is asleep, over 120 it is boiling.";
+    const [X, Y] = frameChart(c, w, h, nice(Math.max(140, ...history.flatMap(p => [p.changed, p.changed2 || 0]))), xs);
+    geometry.second = { X, xs };
+    c.setLineDash([2, 4]); c.strokeStyle = css("--muted-foreground") || "#888";
+    for (const [v, t] of [[12, "asleep"], [120, "boiling"]]) { c.beginPath(); c.moveTo(36, Y(v)); c.lineTo(w - 6, Y(v)); c.stroke(); c.textAlign = "right"; c.fillText(t, w - 8, Y(v) - 3); }
+    c.setLineDash([]);
+    series(c, X, Y, "changed2", moss, true); series(c, X, Y, "changed", moss);
+    crosshair(c, X, h);
+  }
+  const a = count(mine), b = count(alone), alt = v => forked ? ` <span class="muted">(alone ${v})</span>` : "";
+  let text = `Step ${mine.step}${Number.isFinite(target()) ? ` of ${target()}` : ""} &nbsp; ${n[0]} <b>${a.moss}</b>${alt(b.moss)}`;
+  if (mites) text += n.slice(1).map((name, k) => k === 1 && mine.culture === "MITES" && !made() ? "" : ` &nbsp; ${name} <b>${a[SLOT[k + 1]]}</b>${alt(b[SLOT[k + 1]])}`).join("");
+  else text += ` &nbsp; Mood <b>${mood(mine)}</b>${alt(mood(alone))}` + (mine.shape === "dish" ? " &nbsp; A dish has no mouth, so no spores" : ` &nbsp; Spores <b>${mine.spores}</b>${alt(alone.spores)}`);
+  if (quest) {
+    text = watching ? `Watching: step ${Math.min(watching.r.t, LIMIT)} of ${LIMIT} &nbsp; Moss <b>${a.moss}</b> &nbsp; Mites <b>${a.mites}</b> &nbsp; Creature <b>${a.beasts}</b>`
+      + (watching.r.t >= LIMIT || watching.over ? ` &nbsp; <b>${CHALLENGES[watching.c].won(watching.r) ? "This dish passed." : "This dish failed."}</b>` : "") : "A settled jar. Build a creature and test it.";
+  }
+  $("stats").innerHTML = text;
+  const key = (colour, name) => `<span class="key"><span class="swatch" style="--c:${colour}"></span>${name}</span>`;
+  $("legend").innerHTML = key("var(--k1)", n[0]) + (mites ? key("var(--k2)", n[1]) : "") + (made() || mine.culture === "RPS" ? key("var(--k3)", n[2]) : "") + '<span class="key"><span class="swatch dash"></span>Left alone</span>';
+  if (!quest) estimate();
+  $("notesWrap").hidden = !notes.length; $("notes").innerHTML = notes.map(n => `<li>${n}</li>`).join("");
+}
+
+// ---- the page's controls
+$("tools").onclick = e => { if (e.target.dataset.tool) pick(e.target.dataset.tool); };
+$("culture").onchange = $("shape").onchange = restart;
+$("reset").onclick = () => { seed = (seed * 31 + 17) % 100003; restart(); };
+$("run").onclick = () => { if (!quest && !running && mine.step >= target()) return; running = !running; $("run").textContent = running ? "Pause" : "Run"; };
+$("step").onclick = () => { running = false; $("run").textContent = "Run"; advance(); draw(); };
+$("refork").onclick = () => { alone = clone(mine); forked = true; history.forEach(p => p.moss2 = p.mites2 = p.beasts2 = p.changed2 = null); marks = []; record(); draw(); };
+function changeCreature() {
+  if (count(mine).beasts) interfere("rates");
+  const own = { name: "Your creature", moss: $("diet").value !== "mites", mites: $("diet").value !== "moss", eat: Number($("beat").value), die: Number($("bdie").value) };
+  mine.beast = $("preset").value === "own" ? own : { ...CREATURES[$("preset").value] }; draw();
+}
+$("preset").onchange = () => { if ($("preset").value !== "own") showCreature(CREATURES[$("preset").value]); changeCreature(); };
+for (const id of ["diet", "beat", "bdie"]) $(id).onchange = () => { $("preset").value = "own"; changeCreature(); };
+$("release").onclick = () => { interfere("beast"); use(mine, "beast", 24, 36); note(`you released the ${describe()}.`); record(); draw(); };
+$("allLight").onchange = e => { interfere("light"); mine.allLight = e.target.checked; draw(); };
+$("lid").onchange = e => { interfere("lid"); setLid(mine, e.target.checked); draw(); };
+for (const id of ["grow", "eat", "die"]) $(id).onchange = e => { interfere("rates"); mine.rates[id] = Number(e.target.value); draw(); };
+$("need").onchange = e => { interfere("rates"); mine.rates.need = Number(e.target.value); draw(); };
+$("edge").onchange = e => { interfere("rates"); mine.rates.edge = e.target.value; note(`red's edge: ${e.target.selectedOptions[0].text}.`); draw(); };
+$("half").onchange = e => { mine.half = alone.half = e.target.value === "1"; draw(); };
+$("length").onchange = () => { if (!quest) { KEEP = Math.max(300, (Number($("length").value) || 800) + 20); draw(); } };
+$("lapse").onclick = lapse;
+let pressing = false, lastUse = 0;
+function act(e, first) {
+  const r = $("vessel").getBoundingClientRect(), u = r.width / 56;
+  const x = Math.floor((e.clientX - r.left) / u) - 4, y = Math.floor((e.clientY - r.top) / u);
+  if (x < 0 || x >= W || y < 0 || y >= ROWS) return;
+  const now = performance.now();
+  if (!first && tool !== "trim" && tool !== "light" && now - lastUse < 150) return;
+  lastUse = now; interfere(tool);
+  if (tool === "beast" && first) note(`you released the ${describe()}.`);
+  if (tool === "light") { mine.allLight = false; $("allLight").checked = false; }
+  use(mine, tool, x, y); draw();
+}
+$("vessel").onpointerdown = e => { if (quest) return; pressing = true; act(e, true); try { $("vessel").setPointerCapture(e.pointerId); } catch (_) {} };
+$("vessel").onpointermove = e => { if (pressing) act(e, false); };
+$("vessel").onpointerup = $("vessel").onpointercancel = () => { pressing = false; };
+for (const id of ["pop", "second"]) {
+  $(id).onpointermove = e => {
+    const g = geometry[id]; if (!g) return;
+    const r = $(id).getBoundingClientRect(), x = e.clientX - r.left;
+    hover = history.reduce((a, p) => Math.abs(g.X(p.step) - x) < Math.abs(g.X(a.step) - x) ? p : a);
+    const mites = mine.culture in KINDS, nm = names(), row = (n, v, v2) => `${n} <b>${v}</b>${v2 === null ? "" : ` <span class="muted">alone ${v2}</span>`}`;
+    const tip = $("tip");
+    tip.innerHTML = `Step ${hover.step}<br>` + (id === "pop" ? row(nm[0], hover.moss, hover.moss2) + (mites ? "<br>" + row(nm[1], hover.mites, hover.mites2) : "") + (made() || mine.culture === "RPS" ? "<br>" + row(nm[2], hover.beasts, hover.beasts2) : "") : row("Changed", hover.changed, hover.changed2));
+    tip.style.display = "block";
+    const box = tip.parentElement.getBoundingClientRect();
+    tip.style.left = Math.min(e.clientX - box.left + 12, box.width - tip.offsetWidth) + "px";
+    tip.style.top = (e.clientY - box.top + 12) + "px";
+    draw();
+  };
+  $(id).onpointerleave = () => { hover = null; $("tip").style.display = "none"; draw(); };
+}
+function tick(now) {
+  if (running && !(quest && (!watching || watching.over))) {
+    carry += Math.min(0.25, (now - last) / 1000) * Number($("speed").value);
+    let n = 0;
+    while (carry >= 1 && n < 12 && !(quest && watching.over)) {
+      advance(); carry--; n++;
+      if (!quest && finished()) break;
+      if (quest) { track(watching.r, mine, alone); if (watching.r.t >= LIMIT || (!watching.r.moss && !watching.r.mites && !watching.r.beasts)) watching.over = true; }
+    }
+    if (n) draw();
+  } else carry = 0;
+  last = now; requestAnimationFrame(tick);
+}
+// ---- the challenges
+const design = () => { const eats = $("qdiet").value; return { moss: eats !== "mites", mites: eats !== "moss", eat: Number($("qeat").value), die: Number($("qdie").value), patches: Number($("qpatch").value) }; };
+CHALLENGES.forEach((c, i) => $("challenge").add(new Option(`${i + 1}. ${c.name}`, i)));
+function showChallenge() {
+  const i = Number($("challenge").value), c = CHALLENGES[i], spent = cost(design()), over = spent > c.budget;
+  $("goal").innerHTML = `<b>${c.goal}</b> Solve it in ${c.need} of 5 dishes.${attempts[i] ? ` Tries so far: ${attempts[i]}.` : ""}`;
+  $("budget").innerHTML = over ? `<span class="over">${spent} points, but you have ${c.budget}</span>` : `${spent} of ${c.budget} points used`;
+  $("trials").disabled = $("watch").disabled = over || busy;
+  [...$("challenge").options].forEach((o, k) => o.text = `${k + 1}. ${CHALLENGES[k].name}${solved.has(k) ? " ✓ solved" : ""}`);
+}
+function bench(seed) {                          // a settled jar on show, waiting for a creature
+  mine = create("MITES", "jar", seed); alone = mine; forked = false; history = []; marks = []; notes = []; watching = null; record();
+  for (let i = 0; i < WARM; i++) { stepOnce(mine); record(); }
+  alone = clone(mine); forked = true; draw();
+}
+const why = r => [["creature", r.creatureGone], ["moss", r.mossGone], ["mites", r.mitesGone]].filter(d => d[1]).sort((a, b) => a[1] - b[1])
+  .map(d => `${d[0]} died at step ${d[1]}`).join(", ") || "all three still alive";
+function runTrials() {
+  const i = Number($("challenge").value), c = CHALLENGES[i], d = design(), guess = $("guess").value, rows = [];
+  busy = true; watching = null; attempts[i]++; showChallenge();
+  const base = Math.floor(Math.random() * 1e6);
+  const one = k => {
+    $("result").innerHTML = `<p style="margin-top:8px">Running dish ${k + 1} of 5…</p>`;
+    setTimeout(() => {
+      rows.push(trial(d, base + k));
+      if (rows.length < 5) return one(k + 1);
+      const passed = rows.filter(c.won).length, ok = passed >= c.need;
+      if (ok) solved.add(i);
+      $("result").innerHTML = `<p style="margin:8px 0 0"><b>${passed} of 5 dishes passed. ${ok ? "Challenge solved." : `You need ${c.need}.`}</b>${guess === "" ? "" : ` You guessed ${guess}.`}</p>
+        <table><tr><th>Dish</th><th>Moss</th><th>Mites</th><th>Creature</th>${i === 0 ? "<th>Moss against untouched</th>" : ""}<th>What happened</th></tr>`
+        + rows.map((r, n) => `<tr><td>${n + 1} ${c.won(r) ? "✓" : "✗"}</td><td>${r.moss}</td><td>${r.mites}</td><td>${r.beasts}</td>${i === 0 ? `<td>${r.lateAlone ? (r.late / r.lateAlone).toFixed(1) + " times" : "–"}</td>` : ""}<td>${why(r)}</td></tr>`).join("") + "</table>";
+      busy = false; showChallenge();
+    }, 30);
+  };
+  one(0);
+}
+function watchOne() {
+  const i = Number($("challenge").value);
+  bench(Math.floor(Math.random() * 1e6)); releaseInto(mine, design()); marks.push({ kind: "beast", step: mine.step, until: mine.step });
+  record(); watching = { c: i, r: tracker(), over: false };
+  running = true; $("run").textContent = "Pause"; $("result").innerHTML = ""; if ($("speed").value < 30) $("speed").value = 40; draw();
+}
+function setMode(m) {
+  quest = m === "quest"; document.querySelector(".lab").classList.toggle("quest", quest);
+  for (const b of $("modes").children) b.setAttribute("aria-pressed", b.dataset.mode === m);
+  running = true; $("run").textContent = "Pause";
+  if (quest) { KEEP = WARM + LIMIT + 2; $("culture").value = "MITES"; $("shape").value = "jar"; bench(7); showChallenge(); }
+  else { KEEP = Math.max(300, (Number($("length").value) || 800) + 20); $("speed").value = 10; pick("beast"); restart(); for (let i = 0; i < 80; i++) advance(); draw(); }
+}
+$("modes").onclick = e => { if (e.target.dataset.mode) setMode(e.target.dataset.mode); };
+$("challenge").onchange = () => { $("result").innerHTML = ""; $("guess").value = ""; bench(7); showChallenge(); };
+for (const id of ["qdiet", "qeat", "qdie", "qpatch"]) $(id).onchange = showChallenge;
+$("trials").onclick = runTrials; $("watch").onclick = watchOne;
+setMode("quest"); requestAnimationFrame(t => { last = t; tick(t); });
+new ResizeObserver(() => draw()).observe(document.querySelector(".lab"));
+</script>
+</body>
+</html>
