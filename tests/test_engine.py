@@ -41,11 +41,11 @@ class Cart:
                 elif m.pc == sym["EScore"]:
                     self.used = (self.z("elight"), self.z("elid"))
                 elif m.pc == sym["EShown"]:
-                    rows = picture(self.lab, self.z("jbank"))[0]
+                    rows, *_, rows2 = picture(self.lab, self.z("jbank"))
                     hist = [self.z("ehist", i) for i in range(8)]
                     n = 8 if self.z("ehpos") & 0x80 else self.z("ehpos")
                     self.events.append(("generation", dict(
-                        rows=rows, history=sum(hist[:n]), mood=mm.MOODS[self.z("emood")],
+                        rows=rows, rows2=rows2, history=sum(hist[:n]), mood=mm.MOODS[self.z("emood")],
                         spores=int(f"{self.z('espores'):02x}"), noise=self.z("enoise"),
                         light=self.used[0], lid=self.used[1], frame=self.lab.n)))
             elif where == sym["SL_CARE"]:
@@ -57,7 +57,8 @@ class Cart:
                           else (self.z("curx"), self.z("cury")))
                     self.events.append(("care", dict(
                         job=("", "water", "trim", "lid")[job], at=at, lid=self.z("elid"),
-                        rows=picture(self.lab, self.z("jbank"))[0], water_noise=self.z("cwn"))))
+                        rows=picture(self.lab, self.z("jbank"))[0], rows2=picture(self.lab, self.z("jbank"))[4],
+                        water_noise=self.z("cwn"))))
             step()
             if began and m.sp > began[-1][2]:
                 what, clk, _ = began.pop()
@@ -79,7 +80,7 @@ class Cart:
         ram = self.lab.m.e3ram[bank]
         for y in range(mm.BASE):
             for c in range(6):
-                ram[c * 64 + y + 1] = (rows[y] >> (8 * (5 - c))) & 255
+                ram[c * 64 + y + 1] = ram[0x240 + c * 64 + y + 1] = (rows[y] >> (8 * (5 - c))) & 255   # both planes
         for name, v in (("estage", E_BEGIN), ("emood", mm.MOODS.index("CONTENT")), ("ehpos", 0),
                         ("enoise", 0), ("espores", 0), ("light", light), ("cury", light + 16)):
             self.poke(name, v)
@@ -125,6 +126,7 @@ def follow(cart, model, gens, play, seed, limit=200000):
                             spores=min(99, model.spores), noise=model.noise)
                 what = f"generation {done + 1}"
             assert not any(model.rows[mm.BASE:]), "the rule book put a cell in the floor"
+            want["rows2"] = want["rows"]                # one kind: the second plane is the first
             for key, value in want.items():
                 if got[key] != value:
                     if key == "rows":

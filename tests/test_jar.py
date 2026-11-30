@@ -18,6 +18,7 @@ import moss_model as mm
 from labtest import Lab, report
 
 GRP0, GRP1, ENABL, COLUBK, PF2 = 0x1B, 0x1C, 0x1F, 0x09, 0x0F
+PLANE2 = 0x240
 
 
 def ready(lab):
@@ -29,13 +30,16 @@ def ready(lab):
 
 
 def picture(lab, bank):
-    """-> (rows of cells, background, glass, cursor), each by jar row."""
+    """-> (rows of cells, background, glass, cursor, rows of the second plane),
+    each by jar row."""
     ram = lab.m.e3ram[bank]
     rows = [sum(ram[c * 64 + y + 1] << (8 * (5 - c)) for c in range(6)) for y in range(mm.BASE)]
+    rows2 = [sum(ram[PLANE2 + c * 64 + y + 1] << (8 * (5 - c)) for c in range(6)) for y in range(mm.BASE)]
     return (rows,
             [ram[jc.RAM_BK + y + 1] for y in range(mm.BASE + 1)],
             [ram[jc.RAM_PF2 + y + 1] for y in range(mm.BASE + 1)],
-            [ram[jc.RAM_ENT + y + 1] for y in range(mm.BASE + 1)])
+            [ram[jc.RAM_ENT + y + 1] for y in range(mm.BASE + 1)],
+            rows2)
 
 
 def expected_tables(lab, light, lid_open):
@@ -64,11 +68,11 @@ def card_checks(results, ok):
         lab.m.e3ram[bank][:] = bytes(rnd.randrange(256) for _ in range(1024))
     n = ready(lab)
     ok(n < 40, f"the picture is made {n + 1} frames after the room starts")
-    card = jc.make_tables.card_rows()
+    moss, card = jc.card_planes()
     bk, glass = expected_tables(lab, 22, True)
     for bank in (1, 2):
-        rows, got_bk, got_glass, ent = picture(lab, bank)
-        ok(rows == card, f"bank {bank}: the 62 rows of cells are the test card")
+        rows, got_bk, got_glass, ent, rows2 = picture(lab, bank)
+        ok(rows == moss and rows2 == card, f"bank {bank}: both planes of the 62 rows are the test card's, moss and mites")
         ok(got_bk == bk, f"bank {bank}: sky, light and dark are where the rule book has them")
         ok(got_glass == glass, f"bank {bank}: the glass is the rule book's, a PF2 byte a row")
         ok(sum(1 for v in ent if v) <= 1, f"bank {bank}: at most one row shows the cursor")
@@ -102,9 +106,10 @@ def lid_checks(results, ok):
     lab.press("U")
     lab.press(fire=True)
     lab.frames(10)
-    card, shut = jc.make_tables.card_rows(), mm.jar_mask(48, False)
-    rows = picture(lab, lab.z("jbank"))[0]
-    ok(rows == [r & m for r, m in zip(card, shut)], "the lid goes on, and the air and the lid's row are emptied")
+    (moss, card), shut = jc.card_planes(), mm.jar_mask(48, False)
+    got = picture(lab, lab.z("jbank"))
+    ok(got[0] == [r & m for r, m in zip(moss, shut)] and got[4] == [r & m for r, m in zip(card, shut)],
+       "the lid goes on, and the air and the lid's row are emptied, in both planes")
     for bank in (1, 2):
         ok(picture(lab, bank)[2] == [jc.pf2(y, False) for y in range(mm.BASE + 1)], f"bank {bank}: the lid is drawn")
     lab.press(fire=True)
@@ -203,8 +208,9 @@ def control_checks(results, ok, frames=24000):
     lab.frames(90)                          # let go: the picture catches up
     bk, glass = expected_tables(lab, lab.z("light"), not lab.z("elid"))
     for bank in (1, 2):
-        _, got_bk, got_glass, ent = picture(lab, bank)
+        rows, got_bk, got_glass, ent, rows2 = picture(lab, bank)
         ok(got_bk == bk and got_glass == glass, f"bank {bank}: after all that, the light and the lid are drawn right")
+        ok(rows2 == rows, f"bank {bank}: with one kind of moss, the second plane is the first")
         shown = [y for y, v in enumerate(ent) if v]
         ok(shown in ([], [lab.z("cury")]) and all(ent[y] == 2 for y in shown),
            f"bank {bank}: the cursor is on its own row or off ({shown})")

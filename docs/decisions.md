@@ -37,6 +37,7 @@ These were made on 2026-11-30 to get a cartridge working. None has been put to M
 | 21 | Care changes the jar at once and the generation under way begins again | Care is seen at once, and still falls between two generations |
 | 22 | The tools are H2O, CUT, SUN, HOT and LID on screen | Five cells of four characters fit the line |
 | 23 | `make test` runs the engine comparison | It was left out of the first Makefile, and run by hand |
+| 25 | Two kinds share one colour: the first kind fills both lines of a cell, the second only the lower line | The kernel has no time to change colour between lines. Flicker would shimmer on a television. Stripes in two colours need the kernel rewritten, and may not fit. Both are drawn in `img/two-kinds.png` |
 
 ## Two bugs found in the first rule book
 
@@ -63,6 +64,10 @@ These were made on 2026-11-30 to get a cartridge working. None has been put to M
 **H. The browser player and the SaveKey.** Does Stellerator imitate one? Not yet known.
 
 **I.** From the brief: how many kinds of moss and whether two spores can be crossed, whether a moss ages and dies, and whether this is a cartridge of its own or a room in a cartridge of pastimes. B3/S23 has about 270 bytes free and cannot hold it. Still Life shares the kit and the cartridge type, with 57 bytes left in the fixed slice where the jar needs about 320. Michael likes having made games out of Life and may give them rule sets of their own. Nothing is decided.
+
+**K. The shelf.** Michael, 2026-11-30: choose cultures from a shelf, pour them into the jar, a small scene, then watch. Planned as stage M5.
+
+**L. Is half a cell high enough?** Decision 25 is readable in the emulator. Whether a dash of one line shows on a real television is not known.
 
 **J. Is a jar the right thing?** Michael asked on 2026-11-30 whether a petri dish or something else would feel more like experimenting.
 

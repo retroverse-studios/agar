@@ -4,11 +4,16 @@
 ; 2. One bank is on the screen while the other is free, so a generation can
 ; be built unseen and shown all at once. Each bank holds, as 64-byte tables,
 ; indexed by the jar's row plus 1:
-;       six columns of cells, left to right, bit 7 the left cell
+;       six columns of cells, left to right, bit 7 the left cell: what a row's
+;       first scanline shows, the first kind (moss)
 ;       the background's colour for the row (the sky and the light)
 ;       PF2 for the row (the glass)
 ;       ENABL for the row (the cursor)
-; Both banks hold the same three last tables. The write port is $400 above.
+;       six columns again: what its second scanline shows, the first kind and
+;       the second (moss and mites). So the first kind is a whole cell and the
+;       second half of one. With one kind, the two planes are the same
+; Both banks hold the same background, glass and cursor. The write port is
+; $400 above. Every table starts on a multiple of 64, so no index crosses a page.
 ;
 ; Rows 62 and 63 are the glass floor. No cell is ever there, and the kernel
 ; spends their four scanlines handing the screen back to the kit.
@@ -26,6 +31,12 @@ JAR_COL5        = $F140
 JAR_BK          = $F180
 JAR_PF2         = $F1C0
 JAR_ENT         = $F200
+JAR2_COL0       = $F240
+JAR2_COL1       = $F280
+JAR2_COL2       = $F2C0
+JAR2_COL3       = $F300
+JAR2_COL4       = $F340
+JAR2_COL5       = $F380
 
 JAR_W           = 48
 JAR_ROWS        = 63            ; rows 0 to 62 are held in the tables
@@ -52,7 +63,7 @@ KEY_EVERY       = 3             ; and the frames between repeats
 UNIT_TICKS      = 14            ; timer ticks the longest small job needs
 WORD_TICKS      = 24            ; and the longest piece of the words, eight characters
 CARE_TICKS      = 24            ; and the longest job of the care, a row of a drop of water
-ENGINE_TICKS    = 14            ; and the longest job of the engine but one
+ENGINE_TICKS    = 15            ; and the longest job of the engine but one (emptying the air)
 ROW_TICKS       = 40            ; that one: a row with cells near it, with room to spare
 
 ; The engine's stages: a generation, in jobs short enough for the picture-off time.

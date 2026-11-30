@@ -438,30 +438,57 @@ JarMake
         dex
         bpl .z
     IFCONST TESTCARD
-        lda ey
+        lda ey                  ; the test card: the second plane is a card row,
+        cmp #CELL_ROWS          ; and the first only where the row 31 further on
+        bcs .cells              ; is lit too. So moss where both, mites elsewhere
+        clc
+        adc #31
         cmp #CELL_ROWS
-        bcs .cells
-        asl                     ; row x 6, in two bytes
-        sta t0                  ; 2 x row, at most 122
-        asl                     ; 4 x row
-        ldx #0
-        bcc .nc
-        inx
-.nc     clc
-        adc t0                  ; 6 x row
-        bcc .nc2
-        inx
-.nc2    clc
-        adc #<Card
+        bcc .r2
+        sbc #CELL_ROWS
+.r2     tax
+        lda Card6Lo,x
         sta jp
-        txa
-        adc #>Card
+        lda Card6Hi,x
+        sta jp+1
+        ldy #5
+.m      lda (jp),y
+        sta jr,y
+        dey
+        bpl .m
+        ldx ey
+        lda Card6Lo,x
+        sta jp
+        lda Card6Hi,x
         sta jp+1
         ldy #5
 .c      lda (jp),y
+        and jr,y
         sta jr,y
         dey
         bpl .c
+        ldy ey                  ; the moss, in both planes
+        iny
+        lda #RAM_JAR_A
+        jsr JarPut
+        ldy ey
+        iny
+        lda #RAM_JAR_B
+        jsr JarPut
+        ldy #5                  ; then the whole card in the second
+.c2     lda (jp),y
+        sta jr,y
+        dey
+        bpl .c2
+        ldy ey
+        iny
+        lda #RAM_JAR_A
+        jsr JarPutB
+        ldy ey
+        iny
+        lda #RAM_JAR_B
+        jsr JarPutB
+        jmp .glass
     ELSE
         lda ey
         sec
@@ -490,7 +517,7 @@ JarMake
         iny
         lda #RAM_JAR_B
         jsr JarPut
-        lda #SKY_COL
+.glass  lda #SKY_COL
         ldy ey
         cpy #LIGHT_MIN
         bcc .bk
@@ -654,4 +681,16 @@ JarStaticLo  .byte <JarWater, <JarHot, <JarS
 
     IFCONST TESTCARD
         include "card.inc"
+Card6Lo
+N       SET 0
+        REPEAT 62
+        .byte <(Card+6*N)
+N       SET N+1
+        REPEND
+Card6Hi
+N       SET 0
+        REPEAT 62
+        .byte >(Card+6*N)
+N       SET N+1
+        REPEND
     ENDIF

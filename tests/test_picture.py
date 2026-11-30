@@ -23,7 +23,7 @@ RGB = {"sky": (0x00, 0x1C, 0x88), "lit": (0x50, 0x59, 0x16), "dark": (0, 0, 0),
        "glass": (0x65, 0xA0, 0xE1), "moss": (0x6F, 0xD2, 0x6F)}
 
 
-def expected(rows, light, lid_open):
+def expected(planes, light, lid_open):
     """-> {(x, line): class} for the jar's 128 scanlines, less the cursor.
 
     The kernel writes the background and the glass on a row's second line, so
@@ -44,7 +44,7 @@ def expected(rows, light, lid_open):
             glass = 0xFE
         for x in range(160):
             c = x - 56
-            if line < 124 and 0 <= c < 48 and (rows[row] >> (47 - c)) & 1:
+            if line < 124 and 0 <= c < 48 and (planes[line % 2][row] >> (47 - c)) & 1:
                 out[x, line] = "moss"
                 continue
             block = min(x // 4, 39 - x // 4)
@@ -80,7 +80,7 @@ def compare(png, state, rows):
     wide, tall = image.width // 160, 2      # the checker draws a clock 4 wide and a line 2 tall
     lid_open = not state.get("elid", 0)
     mask = mm.jar_mask(48, lid_open)       # the lid empties the rows under it
-    want = expected([r & m for r, m in zip(rows, mask)], state["light"], lid_open)
+    want = expected([[r & m for r, m in zip(plane, mask)] for plane in rows], state["light"], lid_open)
     in_strip = state.get("tool", 0) & 0x80
     cursor = set() if in_strip else {(56 + state["curx"], 2 * state["cury"] + n) for n in (0, 1)}
     wrong, lit = [], 0
@@ -105,7 +105,7 @@ def along(first, steps):
 
 def checks():
     results = []
-    rows = jc.make_tables.card_rows()
+    rows = jc.card_planes()
     sun, lid = mm.TOOLS.index("LIGHT"), mm.TOOLS.index("LID")
     shots = [("as it starts", 200, (), True),
              ("with the light brought up to the cursor", 420,
@@ -121,7 +121,7 @@ def checks():
                 png, state = shoot(folder, frames, *presses)
                 wrong, lit = compare(png, state, rows)
                 blinks.add(lit)
-                results.append((not wrong, f"{name}, frame {frames}: all 20,480 dots of the jar are right"
+                results.append((not wrong, f"{name}, frame {frames}: all 20,480 dots of the jar are right, moss and mites"
                                 + (f"; NOT: {len(wrong)} wrong, first {wrong[:3]}" if wrong else "")))
             where = f"light {state['light']}, cursor {state['curx']},{state['cury']}"
             results.append((blinks == ({0, 2} if in_jar else {0}),

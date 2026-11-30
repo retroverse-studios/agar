@@ -9,11 +9,15 @@ Written 2026-11-30, with the first three stages built. The game is called Agar, 
 | M0 | The picture: jar, glass, light, moss, cursor, two lines of words | Built and checked |
 | M1 | LIFE moss grows on the cartridge: births in light, fading in the dark, the lid, spores, mood | Built and checked |
 | M2 | Care: the strip of tools, water, trim, warmth, the lid from the strip | Built and checked. No face for the mood yet, only the word |
-| M3 | Kinds of moss: a count to eight, born and survive tables, 2X2, MAZE and CORAL first | |
-| M4 | Keeping the moss: age, the busiest patch, the code shown and typed in, then the SaveKey | |
-| M5 | Sound, a title, the manual, the landing page and the browser player | |
+| M3 | Two kinds on screen: a second plane of cells. A row's first line shows the first kind, its second line both, so the second kind is half a cell high | Built and checked on the test card (decision 25) |
+| M4 | Moss and mites on the cartridge: the two-kind engine (a 6502 test of it matched the model for 400 generations), with zero page freed first | Next |
+| M5 | The shelf: choose cultures off a shelf and pour them into the jar, a short scene, then watch. Experiment settings: length, time lapse, half the rows | |
+| M6 | Red against blue, on M4's engine | |
+| M7 | Rock, paper, scissors: three kinds on screen, and a count to three for the spirals | |
+| M8 | Mad science: build a creature, release it, the challenges, retuned for shorter runs | |
+| M9 | Sound, a title, the manual, the landing page and the browser player | |
 
-M3 comes after Michael has played M2. Open questions A, C, D, E and J in `decisions.md` change rules or the jar's shape, and those are cheapest to change before more is in assembly.
+Michael agreed this order on 2026-11-30: a bench of cultures, then mad science. The moss jar's own extras, kinds of Life and spore codes, wait. `sims/lab.html` is where each culture's rules are tried first.
 
 ## The cartridge
 

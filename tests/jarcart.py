@@ -25,6 +25,13 @@ def bk_class(y, light):
     return "lit" if light <= y < light + mm.LIGHT_H else "dark"
 
 
+def card_planes():
+    """The test card's two planes, as src/rooms/jar.inc makes them: the second
+    is the card, the first only where the row 31 further on is lit too."""
+    card = make_tables.card_rows()
+    return [r & card[(y + 31) % len(card)] for y, r in enumerate(card)], card
+
+
 def pf2(y, lid_open):
     """What the picture's table holds for row y."""
     return make_tables.drawn(y, lid_open)

@@ -2,45 +2,6 @@
 ; cartridge RAM, which takes the room's place in the window, so the kernel
 ; and everything that touches the picture live here.
 
-; JarPut: A = a jar bank, Y = a row's index. The six bytes at jr go to that
-; row. Y is 63 at most, so no write crosses a page.
-        SUBROUTINE
-JarPut  sta $3E
-        lda jr
-        sta JAR_COL0+$400,y
-        lda jr+1
-        sta JAR_COL1+$400,y
-        lda jr+2
-        sta JAR_COL2+$400,y
-        lda jr+3
-        sta JAR_COL3+$400,y
-        lda jr+4
-        sta JAR_COL4+$400,y
-        lda jr+5
-        sta JAR_COL5+$400,y
-        lda curslice
-        sta $3F
-        rts
-
-; JarGet: A = a jar bank, Y = a row's index. The row's six bytes to jr.
-        SUBROUTINE
-JarGet  sta $3E
-        lda JAR_COL0,y
-        sta jr
-        lda JAR_COL1,y
-        sta jr+1
-        lda JAR_COL2,y
-        sta jr+2
-        lda JAR_COL3,y
-        sta jr+3
-        lda JAR_COL4,y
-        sta jr+4
-        lda JAR_COL5,y
-        sta jr+5
-        lda curslice
-        sta $3F
-        rts
-
 ; JarCall: from the jar room, run the routine at the start of slice X (a job
 ; of the engine, or of the care) and come back. Carry comes back too.
         SUBROUTINE
@@ -74,7 +35,8 @@ JarPoke ldx #RAM_JAR_A
 ;   the light
 ;   the cursor       the ball, in the glass's colour
 ;
-; A row's two lines read the same six bytes. Each line has 12 cycles to spare
+; A row's first line shows the first kind, from one plane, and its second line
+; the first kind and the second, from another (jar_defs.inc). Each line has 12 cycles to spare
 ; beside the sprites. The first spends 7 of them on the cursor and 5 on the
 ; row's index; the second 14 on the background and the glass, which therefore
 ; change one scanline into their row (tools/make_tables.py allows for that in
@@ -84,11 +46,11 @@ JarPoke ldx #RAM_JAR_A
 ; The numbers are the cycle each instruction ends on. The four writes that
 ; land while the sprites are being drawn end on 44, 47, 50 and 53.
 
-        MAC SIX
-        lda JAR_COL3,y          ; 25
+        MAC SIX                 ; {1}: the plane, JAR_ or JAR2_
+        lda {1}COL3,y           ; 25
         sta jtmp                ; 28
-        ldx JAR_COL4,y          ; 32
-        lda JAR_COL5,y          ; 36
+        ldx {1}COL4,y           ; 32
+        lda {1}COL5,y           ; 36
         tay                     ; 38
         lda jtmp                ; 41
         sta GRP1                ; 44
@@ -129,21 +91,21 @@ JarLine1                        ; Y = the row's index, less 1
         iny                     ; 16
         sty jrow                ; 19
         nop                     ; 21
-        SIX                     ; 56
-        lda JAR_COL0,y          ; 60
+        SIX JAR_                ; 56
+        lda JAR2_COL0,y         ; 60    the second line's first two bytes
         sta GRP0                ; 63
-        lda JAR_COL1,y          ; 67
+        lda JAR2_COL1,y         ; 67
         sta GRP1                ; 70
         sta WSYNC               ; 73
 
 JarLine2                        ; Y = the row's index
-        lda JAR_COL2,y          ; 4
+        lda JAR2_COL2,y         ; 4
         sta GRP0                ; 7
         ldx JAR_BK,y            ; 11
         stx COLUBK              ; 14    in the blank before the line
         lda JAR_PF2,y           ; 18
         sta PF2                 ; 21
-        SIX                     ; 56
+        SIX JAR2_               ; 56
         lda JAR_COL0+1,y        ; 60    the next row's first two bytes
         sta GRP0                ; 63
         lda JAR_COL1+1,y        ; 67
@@ -200,3 +162,58 @@ JarBr   bne JarLine1            ; 76
         lda #0                  ; the 128th line
         sta PF2
         jmp HiTail
+
+; ---------------------------------------------------------------- rows of the picture
+; JarPut: A = a jar bank, Y = a row's index. The six bytes at jr go to that
+; row, both planes. JarPutB: to its second plane only. Y is 63 at most, so no
+; write crosses a page.
+        SUBROUTINE
+JarPutB sta $3E
+        jmp .two
+JarPut  sta $3E
+        lda jr
+        sta JAR_COL0+$400,y
+        lda jr+1
+        sta JAR_COL1+$400,y
+        lda jr+2
+        sta JAR_COL2+$400,y
+        lda jr+3
+        sta JAR_COL3+$400,y
+        lda jr+4
+        sta JAR_COL4+$400,y
+        lda jr+5
+        sta JAR_COL5+$400,y
+.two    lda jr
+        sta JAR2_COL0+$400,y
+        lda jr+1
+        sta JAR2_COL1+$400,y
+        lda jr+2
+        sta JAR2_COL2+$400,y
+        lda jr+3
+        sta JAR2_COL3+$400,y
+        lda jr+4
+        sta JAR2_COL4+$400,y
+        lda jr+5
+        sta JAR2_COL5+$400,y
+        lda curslice
+        sta $3F
+        rts
+
+; JarGet: A = a jar bank, Y = a row's index. The row's six bytes to jr.
+        SUBROUTINE
+JarGet  sta $3E
+        lda JAR_COL0,y
+        sta jr
+        lda JAR_COL1,y
+        sta jr+1
+        lda JAR_COL2,y
+        sta jr+2
+        lda JAR_COL3,y
+        sta jr+3
+        lda JAR_COL4,y
+        sta jr+4
+        lda JAR_COL5,y
+        sta jr+5
+        lda curslice
+        sta $3F
+        rts
