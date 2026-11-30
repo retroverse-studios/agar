@@ -24,7 +24,7 @@ make test       every check
 | Fire | Use the tool in hand | Space |
 | Down past the floor | Into the strip of tools. Left and right choose, up goes back | Arrows |
 | RESET | A new jar | F2, with Fn on a Mac laptop |
-| Left difficulty at A, then RESET | A jar of moss and mites, until the shelf is built | F6 for A, F5 for B, in Stella's default keys (check yours) |
+| Left difficulty at A, then RESET | A jar of moss and mites, until the shelf is built | F5 for A, F6 for B, in Stella's usual keys |
 
 | Tool | What fire does |
 | --- | --- |
