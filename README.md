@@ -8,6 +8,8 @@ Living patterns for the Atari 2600, in the spirit of a mad scientist's bench. Cu
 
 ![The shelf](docs/img/shelf.png) ![The pour](docs/img/pour.png)
 
+Play it in the browser, or download the ROM, at <https://agar.retroverse.studio>.
+
 `BRIEF.md` has the design, `docs/01-spec.md` how the cartridge works and what is next, `docs/decisions.md` what is settled and open.
 
 ## The cartridge
@@ -73,6 +75,9 @@ python3 keeper.py        # can each kind of moss be kept alive
 | `tests/` | The cartridge against the rule book |
 | `tools/` | The table maker and the screenshot taker |
 | `docs/` | The spec, the decisions and the pictures |
+| `index.html` | The landing page, agar.retroverse.studio, served by GitHub Pages from `main` |
+| `play/` | The browser player: Stellerator, from 6502.ts, release 1.1.2 |
+| `downloads/` | The ROMs the page offers. A new one is a copy of `build/agar.bin`, named by its version |
 
 ## Licence
 

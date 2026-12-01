@@ -15,7 +15,7 @@ Written 2026-11-30, with the first three stages built. Brought up to date 2026-1
 | M6 | Red against blue, on M4's engine | |
 | M7 | Rock, paper, scissors: three kinds on screen, and a count to three for the spirals | |
 | M8 | Mad science: build a creature, release it, the challenges, retuned for shorter runs | |
-| M9 | Sound, a title, the manual, the landing page and the browser player | |
+| M9 | Sound, a title, the manual | The landing page and the browser player were built early, on 2026-12-01, with version 0.5 |
 
 Michael agreed this order on 2026-11-30: a bench of cultures, then mad science. The moss jar's own extras, kinds of Life and spore codes, wait. `sims/lab.html` is where each culture's rules are tried first.
 

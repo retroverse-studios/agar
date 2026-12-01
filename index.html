@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agar: a bench of living cultures for the Atari 2600</title>
+<meta name="description" content="Agar is an Atari 2600 cartridge about living patterns. Take a culture off the shelf, pour it into a jar, and keep it alive with light, water and warmth. Play it in the browser, download the ROM, read the source.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2308080e'/%3E%3Cpath d='M11 3h10v6l5 4v16H6V13l5-4z' fill='%2365a0e1'/%3E%3Cpath d='M9 18h14v9H9z' fill='%23d2a44a'/%3E%3Cpath d='M12 20h3v3h-3zM17 22h3v3h-3z' fill='%236fd26f'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#08080e; --panel:#0e0e18; --line:#22223a;
+  --cell:#6fd26f; --agar:#d2a44a; --glass:#65a0e1; --red:#e0503c;
+  --body:#c9c9d9; --dim:#8a8aa8;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--body);font-family:'VT323',monospace;font-size:1.35rem;line-height:1.45}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:999;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px)}
+.container{max-width:1080px;margin:0 auto;padding:0 1.25rem}
+a{color:var(--agar);text-decoration:none}
+a:hover{text-decoration:underline}
+code{font-family:inherit;color:var(--cell)}
+
+.nav{border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(8,8,14,.93);z-index:10}
+.nav-inner{display:flex;align-items:center;justify-content:space-between;padding:.7rem 1.25rem;flex-wrap:wrap;gap:.4rem}
+.wordmark{font-family:'Press Start 2P',monospace;font-size:.8rem;color:var(--cell)}
+.nav-links a{margin-left:1.3rem;color:var(--body)}
+.nav-links a:hover{color:var(--agar)}
+
+.hero{padding:3.2rem 0 2.4rem}
+.hero-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:3rem;align-items:center}
+.eyebrow{color:var(--dim);letter-spacing:.18em;text-transform:uppercase;font-size:1.05rem}
+h1{font-family:'Press Start 2P',monospace;font-size:2.6rem;line-height:1.3;margin:.8rem 0;color:var(--cell);
+   text-shadow:0 0 18px rgba(111,210,111,.45),0 0 2px rgba(111,210,111,.9)}
+.tagline{font-family:'Press Start 2P',monospace;color:var(--agar);font-size:.72rem;line-height:1.9;margin:0 0 1rem;letter-spacing:.04em}
+.sub{font-size:1.4rem;max-width:34rem}
+.sub em{font-style:normal;color:var(--cell)}
+.sub + .sub{margin-top:.8rem}
+.cta-row{display:flex;flex-wrap:wrap;gap:.9rem;margin:1.6rem 0 .8rem}
+.btn{display:inline-block;padding:.65rem 1.15rem;border:2px solid var(--cell);color:var(--cell);
+     font-family:'VT323',monospace;font-size:1.25rem;letter-spacing:.03em}
+.btn:hover{background:var(--cell);color:#031003;text-decoration:none;box-shadow:0 0 18px rgba(111,210,111,.45)}
+.btn-ghost{border-color:var(--line);color:var(--body)}
+.btn-ghost:hover{background:var(--panel);color:var(--agar);border-color:var(--agar);box-shadow:none}
+.facts{color:var(--dim);font-size:1.1rem}
+.facts span{margin-right:1.2rem;white-space:nowrap}
+
+.tv{background:#17171f;border-radius:22px;padding:22px;box-shadow:0 18px 40px rgba(0,0,0,.75),inset 0 0 0 2px #26263a;transform:rotate(1.2deg)}
+.tv canvas{display:block;width:100%;height:auto;aspect-ratio:160/106;image-rendering:pixelated;background:#000;border-radius:10px;
+  box-shadow:0 0 28px rgba(111,210,111,.18)}
+.tv-note{color:var(--dim);font-size:1.05rem;margin-top:.9rem;text-align:center}
+
+.shout{background:var(--agar);color:#1a1205;font-family:'Press Start 2P',monospace;font-size:.72rem;letter-spacing:.04em;text-transform:uppercase}
+.shout-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.6rem 2rem;padding:.9rem 1.25rem}
+
+h2{font-family:'Press Start 2P',monospace;color:var(--agar);font-size:1rem;margin:0 0 1.4rem;line-height:1.6}
+section{padding:2.8rem 0;border-top:1px solid var(--line)}
+section p{max-width:46rem}
+section p + p{margin-top:.8rem}
+.pitch{border-top:0}
+.pitch-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:2rem}
+.pitch-grid p{max-width:none;margin:0}
+.pitch-grid b{color:var(--cell);font-weight:normal;display:block;font-size:1.5rem;margin-bottom:.3rem}
+
+.player{width:100%;height:min(82vh,780px);border:1px solid var(--line);background:#000;display:block}
+.player-note{color:var(--dim);font-size:1.15rem;margin-top:.7rem}
+
+.games{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1.1rem}
+.game{background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--cell);padding:0 0 1.1rem;display:flex;flex-direction:column}
+.game.alt{border-top-color:var(--agar)}
+.game.cool{border-top-color:var(--glass)}
+.game img{display:block;width:100%;height:auto;image-rendering:pixelated;border-bottom:1px solid var(--line)}
+.game .num{font-family:'Press Start 2P',monospace;font-size:.65rem;color:var(--dim);margin:1rem 1.2rem 0}
+.game h3{font-family:'Press Start 2P',monospace;font-size:.8rem;line-height:1.5;margin:.5rem 1.2rem .3rem;color:var(--body)}
+.game p{font-size:1.2rem;margin:0 1.2rem}
+
+.rule{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1.1rem;margin-top:1.3rem}
+.rule div{background:var(--panel);border:1px solid var(--line);padding:1.1rem 1.2rem}
+.rule b{font-family:'Press Start 2P',monospace;font-size:.8rem;line-height:1.7;color:var(--cell);display:block;margin-bottom:.6rem;font-weight:normal}
+.rule i{font-style:normal;color:var(--agar)}
+.rule.soon b{color:var(--glass)}
+
+.feat{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:1.1rem}
+.feat .f{background:var(--panel);border:1px solid var(--line);padding:1rem 1.1rem}
+.feat .f b{display:block;color:var(--body);font-size:1.3rem;margin-bottom:.25rem;font-weight:normal}
+.feat .f b code{color:var(--cell)}
+.feat .f span{color:var(--dim);font-size:1.15rem}
+
+table{border-collapse:collapse;margin-top:1.2rem;font-size:1.25rem}
+th,td{text-align:left;padding:.35rem 1.4rem .35rem 0;border-bottom:1px solid var(--line)}
+th{color:var(--dim);font-weight:normal}
+td.n{color:var(--cell)}
+
+.stages{list-style:none;display:grid;gap:.45rem;margin-top:1.2rem;max-width:46rem}
+.stages li{display:grid;grid-template-columns:4.2rem 1fr;gap:1rem;background:var(--panel);border:1px solid var(--line);padding:.5rem .9rem}
+.stages .s{font-family:'Press Start 2P',monospace;font-size:.6rem;line-height:2.2;color:var(--dim)}
+.stages li.done .s{color:var(--cell)}
+.stages li.next{border-color:var(--agar)}
+.stages li.next .s{color:var(--agar)}
+
+.dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:1.1rem}
+.dl a{display:block;background:var(--panel);border:1px solid var(--line);padding:1rem 1.1rem;color:var(--body)}
+.dl a:hover{border-color:var(--agar);text-decoration:none}
+.dl a b{display:block;color:var(--agar);font-size:1.35rem;font-weight:normal;margin-bottom:.2rem}
+.dl a span{color:var(--dim);font-size:1.1rem}
+
+.thanks{display:grid;grid-template-columns:1fr 1fr;gap:1.1rem}
+.thanks div{background:var(--panel);border:1px solid var(--line);padding:1.1rem 1.2rem}
+.thanks b{font-family:'Press Start 2P',monospace;font-size:.75rem;line-height:1.7;color:var(--agar);display:block;margin-bottom:.5rem;font-weight:normal}
+
+.footer{border-top:1px solid var(--line);padding:1.6rem 0 2.4rem;color:var(--dim);font-size:1.1rem}
+.footer a{color:var(--dim);text-decoration:underline}
+.footer p{margin:.3rem 0}
+
+@media (max-width:820px){
+  .hero-grid{grid-template-columns:1fr}
+  .pitch-grid,.thanks{grid-template-columns:1fr}
+  .tv{max-width:28rem;margin:0 auto;transform:none}
+  h1{font-size:1.9rem}
+  .nav-links a{margin-left:.9rem}
+  table{font-size:1.1rem}
+  th,td{padding-right:.8rem}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body id="top">
+
+<nav class="nav">
+  <div class="container nav-inner">
+    <a class="wordmark" href="#top">AGAR</a>
+    <div class="nav-links">
+      <a href="#play">Play</a>
+      <a href="#screens">Screens</a>
+      <a href="#cultures">Cultures</a>
+      <a href="#bench">The bench</a>
+      <a href="#progress">Progress</a>
+      <a href="#download">Download</a>
+      <a href="https://github.com/retroverse-studios/agar">GitHub</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="container hero-grid">
+    <div>
+      <p class="eyebrow">RetroVerse Studios presents, for the Atari&reg; 2600</p>
+      <h1>AGAR</h1>
+      <p class="tagline">A BENCH OF CULTURES.<br>THEN MAD SCIENCE.</p>
+      <p class="sub">
+        Agar is the jelly that lab cultures grow on. Here it is poured into a jar on an Atari 2600,
+        and a culture is sown in it. The culture follows a rule, the way the cells in
+        <em>Conway's Game of Life</em> do, and you keep it alive: give it light, water and warmth,
+        cut it back, put the lid on, and see what lives.
+      </p>
+      <p class="sub">
+        Take a bottle off the shelf, pour it, and watch. Or set a length, switch on
+        <em>time lapse</em>, and let the console run the experiment as fast as it can.
+      </p>
+      <div class="cta-row">
+        <a class="btn" href="#play">&#9654; Play it now</a>
+        <a class="btn btn-ghost" href="downloads/agar-v0.5.bin" download>&#9660; Download the ROM</a>
+      </div>
+      <p class="facts">
+        <span>Version 0.5, an early cartridge</span>
+        <span>32K cartridge, type 3E</span>
+        <span>NTSC</span>
+        <span>1 player</span>
+      </p>
+    </div>
+    <div>
+      <div class="tv"><canvas id="jar" width="160" height="106" aria-label="A jar on a dark screen: amber agar is poured in, sets, and a green moss grows from a small seed toward a band of light"></canvas></div>
+      <p class="tv-note">This page pouring a jar and running the Life moss's rule by itself, in the cartridge's colours, from the same seed the cartridge sows.</p>
+    </div>
+  </div>
+</header>
+
+<div class="shout">
+  <div class="container shout-row">
+    <span>Pour a culture</span>
+    <span>Water it, cut it, warm it</span>
+    <span>Watch it, or time-lapse it</span>
+    <span>No processor in the cartridge</span>
+  </div>
+</div>
+
+<section class="pitch">
+  <div class="container pitch-grid">
+    <p><b>A pet that is only a rule.</b> Agar began as a moss in a jar: a pet that is only a rule. You can't tell it what to do. You can only change its world, a drop of water or a cut at a time, and see how it answers.</p>
+    <p><b>A bench of cultures.</b> The shelf holds a bottle for each culture, and each one lives by a different rule. Moss that grows toward the light. Mites that eat the moss. More are coming: red against blue, and rock, paper, scissors.</p>
+    <p><b>Then mad science.</b> The last stage of the plan is a bench of your own: build a creature, release it into a jar, and see if it survives the challenges. Agar is a toy for getting a feel for how simple rules make living patterns, not real science.</p>
+  </div>
+</section>
+
+<section id="play">
+  <div class="container">
+    <h2>Play it right here</h2>
+    <iframe class="player" src="play/" title="Agar in an Atari 2600 emulator" allow="fullscreen; gamepad"></iframe>
+    <p class="player-note">
+      Press POWER ON, then click the picture. On the shelf, the arrows pick up a bottle and Space pours it; down goes to the settings.
+      In the jar, the arrows move the cursor and Space uses the tool in hand. Go down past the floor of the jar to change tools.
+      Shift+Enter is RESET, a new jar of the same culture. Shift+Space is SELECT, back to the shelf. The emulator is
+      <a href="https://github.com/6502ts/6502.ts">Stellerator</a>, by Christian Speckner.
+    </p>
+  </div>
+</section>
+
+<section id="screens">
+  <div class="container">
+    <h2>Actual game screens</h2>
+    <div class="games">
+      <div class="game cool">
+        <img src="docs/img/shelf.png" width="640" height="424" alt="AGAR in blue letters over two bottles on a brown plank. The right-hand bottle is lifted, and the words under it say MOSS AND MITES, then FOREVER and WATCH" loading="lazy">
+        <p class="num">THE SHELF</p>
+        <h3>Choose a culture</h3>
+        <p>Left and right lift a bottle off the plank, and its name shows underneath. The console starts here, and SELECT always comes back here.</p>
+      </div>
+      <div class="game alt">
+        <img src="docs/img/pour.png" width="640" height="424" alt="A jar with a thin amber stream falling into it from the top, and amber agar filling the bottom third" loading="lazy">
+        <p class="num">THE POUR</p>
+        <h3>Into the jar</h3>
+        <p>A stream falls to the floor, the agar rises, the stream stops, and the agar sets from the top down as the culture is sown in it. About two seconds.</p>
+      </div>
+      <div class="game">
+        <img src="docs/img/cartridge-jar.png" width="640" height="424" alt="A jar with a few small green patterns in a wide olive band of light. Under it: CONTENT H2O 4 HOT 3 S 00, and the tools H2O CUT SUN HOT LID" loading="lazy">
+        <p class="num">LIFE MOSS</p>
+        <h3>Growing toward the light</h3>
+        <p>The olive band is the light. Under the jar: the moss's mood, the drops left in the can, the warmth and the spores, then the tools, with a star by the one in hand.</p>
+      </div>
+      <div class="game">
+        <img src="docs/img/cartridge-mites.png" width="640" height="424" alt="A jar crowded with green moss and smaller half-height mites, with MOSS 13% MITE 06% under it" loading="lazy">
+        <p class="num">MOSS AND MITES</p>
+        <h3>Something eats it</h3>
+        <p>Full cells are moss and half-height ones are mites. The line under the jar counts how much of it each one holds.</p>
+      </div>
+      <div class="game cool">
+        <img src="docs/img/settings.png" width="640" height="424" alt="The shelf with LIFE MOSS named under the bottles, and the settings 250 GENS and TIME LAPSE" loading="lazy">
+        <p class="num">THE SETTINGS</p>
+        <h3>Set up the run</h3>
+        <p>Down from the shelf reaches two settings: how long the run lasts (for ever, 250, 500 or 1000 generations) and whether to watch it or run it in time lapse.</p>
+      </div>
+      <div class="game alt">
+        <img src="docs/img/lapse.png" width="640" height="424" alt="A black screen with the words LAPSING 0075 GENS near the bottom" loading="lazy">
+        <p class="num">TIME LAPSE</p>
+        <h3>Running dark</h3>
+        <p>The jar goes dark and the console spends its drawing time on the sums instead, about three times as fast. Hold fire to look.</p>
+      </div>
+      <div class="game">
+        <img src="docs/img/done.png" width="640" height="424" alt="A jar with a few scattered small patterns, ASLEEP under it, and DONE AT 0250 GENS" loading="lazy">
+        <p class="num">THE END OF A RUN</p>
+        <h3>Done at 250</h3>
+        <p>At the end of the run the jar stops and the tools go off. This Life moss was left alone for 250 generations, and it fell asleep: a few still shapes that no longer change.</p>
+      </div>
+    </div>
+    <p class="player-note" style="margin-top:1.2rem">Every screen above came out of the cartridge, run in an emulator by a script.</p>
+  </div>
+</section>
+
+<section id="cultures">
+  <div class="container">
+    <h2>The cultures</h2>
+    <p>Each culture is a few lines of rule. The jar is 48 cells across and 62 down. Every generation, every cell looks at its eight neighbours and the rule says what it becomes.</p>
+    <div class="rule">
+      <div>
+        <b>LIFE MOSS <i>B3/S23</i></b>
+        Conway's Game of Life: a cell with exactly 3 live neighbours is born, and a live cell with 2 or 3 survives.
+        The twist is the light. A cell can be born only in the light, and in the dark each live cell fades with odds of 1 in 128 a generation, so the moss leans toward the light.
+        Moss that climbs out of the mouth leaves the jar as a spore.
+      </div>
+      <div>
+        <b>MOSS AND MITES</b>
+        Nobody counts here. A cell only asks whether moss or a mite is next to it.
+        An empty cell in the light becomes moss with odds of 1 in 8 if moss is beside it.
+        Moss becomes a mite with odds of 1 in 2 if a mite is beside it. A mite dies with odds of 1 in 4.
+        If the mites eat all the moss, they die out with it.
+      </div>
+    </div>
+    <p style="margin-top:1.3rem">Coming to the shelf, once they have been tried in the culture lab and on the cartridge:</p>
+    <div class="rule soon">
+      <div><b>RED AGAINST BLUE</b>Two colonies under the same rule, sharing one jar. Where they meet, they fight.</div>
+      <div><b>ROCK, PAPER, SCISSORS</b>Three kinds, each eating the next. Left alone, they wind into spirals.</div>
+      <div><b>MAD SCIENCE</b>Design a creature of your own, release it, and see whether it survives the challenges.</div>
+    </div>
+  </div>
+</section>
+
+<section id="bench">
+  <div class="container">
+    <h2>The bench</h2>
+    <p>Move the cursor over the jar and press fire to use the tool in hand. Push down past the floor of the jar to reach the strip of tools.</p>
+    <div class="feat" style="margin-top:1.2rem">
+      <div class="f"><b><code>H2O</code> Water</b><span>A drop at the cursor. It only takes near living moss. The can holds 4 drops and refills slowly.</span></div>
+      <div class="f"><b><code>CUT</code> Trim</b><span>Clears a small square at the cursor. Hold fire and drag to cut more.</span></div>
+      <div class="f"><b><code>SUN</code> Light</b><span>Moves the band of light to the cursor. Hold fire and the light follows it.</span></div>
+      <div class="f"><b><code>HOT</code> Warmth</b><span>One step warmer: 1, 2, 3 and round. Warmer jars run faster, up to 4 generations a second.</span></div>
+      <div class="f"><b><code>LID</code> Lid</b><span>On or off. With the lid on, nothing leaves the jar as a spore.</span></div>
+      <div class="f"><b>The console</b><span>RESET pours a new jar of the same culture with the same settings. SELECT goes back to the shelf.</span></div>
+    </div>
+    <h2 style="margin-top:2.6rem">Time lapse</h2>
+    <p>A 2600 has no memory for a picture. It draws the screen line by line, as the TV's beam crosses it, and that takes most of its time. In time lapse the jar goes dark and that time goes on the cultures instead. These are generations a second, measured on the cartridge:</p>
+    <table>
+      <tr><th>Culture</th><th>Watching</th><th>Time lapse</th></tr>
+      <tr><td>Life moss, a new jar</td><td class="n">4</td><td class="n">11.8</td></tr>
+      <tr><td>Life moss, a crowded jar</td><td class="n">about 2.5</td><td class="n">7.0</td></tr>
+      <tr><td>Moss and mites</td><td class="n">1.2</td><td class="n">3.2</td></tr>
+    </table>
+  </div>
+</section>
+
+<section id="fits">
+  <div class="container">
+    <h2>How it fits</h2>
+    <div class="feat">
+      <div class="f"><b>No processor in the cartridge</b><span>32K of program in 2K slices, and 3K of extra memory on the cartridge, in a cartridge format from the 1980s. The console's own 6507, at about 1.2 MHz, works out every generation.</span></div>
+      <div class="f"><b>A jar of 2,976 cells</b><span>48 across and 62 down. Both sprites draw the cells as one picture 48 dots wide, two lines to a row. The glass is the playfield, the light is the background colour, and the cursor is the ball.</span></div>
+      <div class="f"><b>Held to a rule book</b><span>A Python version of each culture is the rule book. In 26 test jars, the cartridge's jar is compared with it cell for cell after every generation, every drop and every cut.</span></div>
+      <div class="f"><b>Every frame counted</b><span>The tests run tens of thousands of frames and check that each one is exactly 262 lines, so the picture holds steady on a real TV.</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="progress">
+  <div class="container">
+    <h2>Where it is up to</h2>
+    <p>Agar is being built in stages, in the open. This is an early cartridge: everything listed as done works and is tested in emulators, but nobody has played it on a real console yet, and there is no sound.</p>
+    <ol class="stages">
+      <li class="done"><span class="s">DONE</span><span>The picture: the jar, the glass, the light, the moss and the cursor</span></li>
+      <li class="done"><span class="s">DONE</span><span>Life moss grows, fades in the dark, sends out spores and has a mood</span></li>
+      <li class="done"><span class="s">DONE</span><span>The tools: water, trimming, light, warmth and the lid</span></li>
+      <li class="done"><span class="s">DONE</span><span>Two kinds on screen at once</span></li>
+      <li class="done"><span class="s">DONE</span><span>Moss and mites</span></li>
+      <li class="done"><span class="s">DONE</span><span>The shelf, the pour, run lengths and time lapse</span></li>
+      <li class="next"><span class="s">NEXT</span><span>Red against blue</span></li>
+      <li><span class="s">LATER</span><span>Rock, paper, scissors</span></li>
+      <li><span class="s">LATER</span><span>Mad science: build a creature, release it, and the challenges</span></li>
+      <li><span class="s">LATER</span><span>Sound, a title screen and the manual</span></li>
+    </ol>
+  </div>
+</section>
+
+<section id="download">
+  <div class="container">
+    <h2>Download</h2>
+    <div class="dl">
+      <a href="downloads/agar-v0.5.bin" download><b>&#9660; Agar, the ROM</b><span>Version 0.5, an early cartridge: the shelf, Life moss, moss and mites, time lapse. 32K, cartridge type 3E. For Stella, or a Harmony cartridge in a real console. If Stella does not spot the type, choose 3E in its game properties.</span></a>
+      <a href="sims/lab.html"><b>The culture lab</b><span>A page in your browser where ideas are tried before they go near the cartridge: creature challenges, and a free lab with Life's family, moss and mites, rock, paper, scissors, and red against blue.</span></a>
+      <a href="https://github.com/retroverse-studios/agar/archive/refs/heads/main.zip"><b>&#9660; The source</b><span>6507 assembly, the tools that check it, the Python version and the documents. MIT licence.</span></a>
+      <a href="https://github.com/retroverse-studios/agar/tree/main/sims"><b>The Python version</b><span>The rule book, playable in a window. It needs only Python and the Tk that comes with it: <code>python3 sims/play.py</code>.</span></a>
+      <a href="https://still-life.retroverse.studio"><b>Still Life</b><span>Our falling block game for the 2600, where every piece that lands comes alive and obeys the Game of Life.</span></a>
+      <a href="https://b3s23.retroverse.studio"><b>B3/S23</b><span>Our Game of Life cartridge for the 2600: draw a pattern and watch it run, or fight a duel in red and blue.</span></a>
+    </div>
+  </div>
+</section>
+
+<section id="thanks">
+  <div class="container">
+    <h2>Standing on giants</h2>
+    <div class="thanks">
+      <div><b>THE GAME OF LIFE</b>John Horton Conway devised it in 1970, and Martin Gardner brought it to the world in his Mathematical Games column in Scientific American that October. Life moss is his rule, with light added.</div>
+      <div><b>HUNTERS AND HUNTED</b>Alfred Lotka and Vito Volterra wrote down the sums for predators and their prey in the 1920s. Moss and mites is a rough, playful cousin of their equations, not a model of them.</div>
+    </div>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="container">
+    <p>A <a href="https://retroverse.studio">Retroverse Studios</a> project by Michael Borck. The code, the tools that check it and the documents were written with generative AI under his direction.</p>
+    <p>Source code and ROM: MIT licence. Documents and this page: CC BY-NC-SA 4.0. The emulator is Stellerator, from 6502.ts, under its own MIT licence.</p>
+    <p>Atari is a trademark of its owner, which has no connection with this project.</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+  // A jar poured and left to grow, by the Life moss's rule in sims/moss_model.py:
+  // births only in the light, a slow fade in the dark, spores out of the mouth.
+  // The water, the mood and the cartridge's own noise are left out.
+  var FONT={" ":[0,0,0,0,0],"0":[7,5,5,5,7],"1":[2,6,2,2,7],"2":[7,1,7,4,7],"3":[7,1,3,1,7],"4":[5,5,7,1,1],"5":[7,4,7,1,7],"6":[7,4,7,5,7],"7":[7,1,1,2,2],"8":[7,5,7,5,7],"9":[7,5,7,1,7],"A":[2,5,7,5,5],"D":[6,5,5,5,6],"E":[7,4,6,4,7],"F":[7,4,6,4,4],"G":[3,4,5,5,3],"I":[7,2,2,2,7],"L":[4,4,4,4,7],"M":[5,7,7,5,5],"N":[6,5,5,5,5],"O":[2,5,5,5,2],"P":[6,5,6,4,4],"R":[6,5,6,5,5],"S":[3,4,2,1,6],"U":[5,5,5,5,7],"W":[5,5,7,7,5]};
+  var COLS = 48, ROWS = 64, BASE = 62, AIR = 4, LIGHT = [22, 54], FILL_TOP = 13;
+  var SW = 160, SH = 106, X0 = 56, Y0 = 8;            // the jar's first cell on the screen
+  var SKY = [0, 28, 136], BAND = [80, 89, 22], GLASS = [101, 160, 225], MOSS = [111, 210, 111], AGAR = [210, 164, 74];
+  var SPORE = [[36, [23, 24]], [37, [22, 23]], [38, [23]]];   // the R-pentomino, where the cartridge sows it
+  var EDGE = [[12, 35], [12, 35], [12, 35], [12, 35], [12, 35], [12, 35], [12, 35], [12, 35], [12, 35], [12, 35], [12, 35], [8, 39], [4, 43]];
+
+  function inside(r, c) {
+    if (r < 0 || r >= BASE || c < 0 || c >= COLS) return false;
+    var e = EDGE[r];
+    return e ? c >= e[0] && c <= e[1] : true;
+  }
+  function lit(r) { return r < AIR || (r >= LIGHT[0] && r < LIGHT[1]); }
+
+  var canvas = document.getElementById('jar');
+  var ctx = canvas.getContext('2d');
+  var img = ctx.createImageData(SW, SH);
+  var cells = new Uint8Array(ROWS * COLS), next = new Uint8Array(ROWS * COLS);
+
+  var back = [];                                       // the picture without cells: sky, light, glass
+  (function () {
+    for (var y = 0; y < SH; y++) for (var x = 0; x < SW; x++) {
+      var r = y - Y0, c = x - X0, col = [0, 0, 0];
+      if (r >= 0 && r < AIR) col = SKY;
+      else if (r >= LIGHT[0] && r < LIGHT[1]) col = BAND;
+      if (r >= 4 && r < BASE && !inside(r, c)) {
+        for (var d = 1; d <= 4; d++) if (inside(r, c + d) || inside(r, c - d)) { col = GLASS; break; }
+      }
+      if ((r === BASE || r === BASE + 1) && c >= -4 && c < COLS + 4) col = GLASS;
+      back.push(col);
+    }
+  })();
+
+  var J;
+  function newJar() {
+    cells.fill(0);
+    J = { phase: 'fall', at: 0, gen: 0, spores: 0, wait: 0, quiet: 0, history: [] };
+  }
+  function put(r, c, v) { if (inside(r, c)) cells[r * COLS + c] = v; }
+  function rowFill(r, v) { for (var c = 0; c < COLS; c++) put(r, c, v); }
+
+  function generation() {
+    var changed = 0;
+    for (var r = 0; r < BASE; r++) for (var c = 0; c < COLS; c++) {
+      var i = r * COLS + c, v = 0;
+      if (inside(r, c)) {
+        var n = 0;
+        for (var dr = -1; dr <= 1; dr++) for (var dc = -1; dc <= 1; dc++) {
+          if ((dr || dc) && inside(r + dr, c + dc)) n += cells[(r + dr) * COLS + c + dc];
+        }
+        if (cells[i]) v = (n === 2 || n === 3) && (lit(r) || Math.random() >= 1 / 128) ? 1 : 0;
+        else v = n === 3 && lit(r) ? 1 : 0;
+      }
+      next[i] = v;
+      if (v !== cells[i]) changed++;
+    }
+    cells.set(next);
+    var out = false;
+    for (var k = 0; k < COLS; k++) if (cells[k]) out = true;
+    if (out) {                                         // it has left the jar
+      J.spores++;
+      for (var a = 0; a < AIR * COLS; a++) cells[a] = 0;
+    }
+    J.gen++;
+    J.history.push(changed);
+    if (J.history.length > 8) J.history.shift();
+    var sum = J.history.reduce(function (s, x) { return s + x; }, 0);
+    J.quiet = sum < 12 * 8 ? J.quiet + 1 : 0;          // the cartridge calls this asleep
+  }
+
+  // The pour, a step a frame, as JarPour does it.
+  function pour() {
+    if (J.phase === 'fall') {                          // the stream falls two rows a frame
+      for (var k = 0; k < 2 && J.at < BASE; k++, J.at++) { put(J.at, 23, 1); put(J.at, 24, 1); }
+      if (J.at >= BASE) { J.phase = 'fill'; J.at = BASE - 1; }
+    } else if (J.phase === 'fill') {                   // the agar rises a row a frame
+      rowFill(J.at, 1);
+      if (--J.at < FILL_TOP) { J.phase = 'stop'; J.at = 0; }
+    } else if (J.phase === 'stop') {                   // the stream stops from the top
+      for (var s = 0; s < 2 && J.at < FILL_TOP; s++, J.at++) { put(J.at, 23, 0); put(J.at, 24, 0); }
+      if (J.at >= FILL_TOP) { J.phase = 'sow'; J.at = FILL_TOP; }
+    } else if (J.phase === 'sow') {                    // the agar sets, and the spore is sown
+      rowFill(J.at, 0);
+      SPORE.forEach(function (row) { if (row[0] === J.at) row[1].forEach(function (c) { put(J.at, c, 1); }); });
+      if (++J.at >= BASE) { J.phase = 'grow'; J.wait = 15; }
+    }
+  }
+
+  function tick() {
+    if (J.phase !== 'grow') { pour(); return; }
+    if (--J.wait > 0) return;
+    J.wait = 15;                                       // the warmest: 4 generations a second
+    generation();
+    if (J.quiet > 40 || J.gen >= 1500) newJar();       // asleep for ten seconds: pour again
+  }
+
+  function text(dots, x, y, s) {
+    for (var i = 0; i < s.length; i++) {
+      var g = FONT[s[i]] || FONT[' '];
+      for (var r = 0; r < 5; r++) for (var c = 0; c < 3; c++) if (g[r] & (4 >> c)) dots[(y + r) * SW + x + 4 * i + c] = 1;
+    }
+  }
+  function pad(n, w) { n = String(n); while (n.length < w) n = '0' + n; return n; }
+  function draw() {
+    var d = img.data, ink = J.phase === 'grow' ? MOSS : AGAR;
+    var words = new Uint8Array(SW * SH);
+    text(words, 32, 74, J.phase === 'grow' ? 'LIFE MOSS   GEN ' + pad(J.gen, 4) : 'POURING');
+    if (J.phase === 'grow') text(words, 32, 82, 'SPORES ' + pad(J.spores, 2) + (J.quiet > 8 ? '   ASLEEP' : ''));
+    for (var y = 0; y < SH; y++) for (var x = 0; x < SW; x++) {
+      var i = y * SW + x, r = y - Y0, c = x - X0, col = back[i];
+      if (r >= 0 && r < BASE && c >= 0 && c < COLS && cells[r * COLS + c]) col = ink;
+      if (words[i]) col = MOSS;
+      d[4 * i] = col[0]; d[4 * i + 1] = col[1]; d[4 * i + 2] = col[2]; d[4 * i + 3] = 255;
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  newJar();
+  var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (still) {                                         // no motion: a jar some way in
+    while (J.phase !== 'grow') tick();
+    for (var g = 0; g < 160; g++) generation();
+    draw();
+    return;
+  }
+  var visible = true, last = performance.now(), owed = 0;
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (e) { visible = e[0].isIntersecting; }).observe(canvas);
+  }
+  function frame(now) {
+    owed = Math.min(owed + (now - last) * 0.06, 6);   // 60 frames a second, never more than 6 at once
+    last = now;
+    if (visible && !document.hidden) {
+      var moved = false;
+      while (owed >= 1) { owed--; tick(); moved = true; }
+      if (moved) draw();
+    } else owed = 0;
+    requestAnimationFrame(frame);
+  }
+  draw();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
