@@ -45,6 +45,7 @@ test: $(ROM) $(CARD)
 	$(PY) $(KIT)/tools/vendor.py --check .
 	cd sims && $(PY) test_model.py
 	@if command -v node >/dev/null; then node sims/test_arena.js; else echo "SKIPPED: sims/test_arena.js needs Node"; fi
+	cd sims && $(PY) test_arena_cart.py
 	$(PY) tests/test_jar.py
 	$(PY) tests/test_engine.py
 	$(PY) tests/test_mites.py

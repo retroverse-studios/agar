@@ -19,6 +19,25 @@ Written 2026-11-30, with the first three stages built. Brought up to date 2026-1
 
 On 2026-12-01 Michael chose breed and battle (`decisions.md`, 34 and 35), which replaced red against blue, rock, paper, scissors and the creature challenges as stages. Before that, Michael agreed this order on 2026-11-30: a bench of cultures, then mad science. The moss jar's own extras, kinds of Life and spore codes, wait. `sims/lab.html` is where each culture's rules are tried first.
 
+## The arena on the cartridge (M7)
+
+`sims/arena_cart.py` is the rule book: the prototype's rule worked eight cells at a time, with every chance read from a table, as `sims/mites_model.py` does for moss and mites. `sims/test_arena_cart.py` checks it, cell by cell against a plain reading of the rule. Over 120 pairs of wild strains it gives the same side the win as the browser's rules in 81 of the 92 pairs both decide.
+
+| Part | Plan |
+| --- | --- |
+| The room | Room 3, a room of its own, reached from a bottle on the shelf. It draws with the jar's kernel, as the shelf does, so it keeps the jar's first 22 bytes of zero page (`jbank` to `crow`) and lays its own over the rest |
+| The strains | A fills a cell and B is half a cell high, in the one colour (decision 25). Until the lab is on the cartridge (M8), both are wild strains drawn when the bottle is poured: one for the player, one for the console |
+| The lamps | The background colour, row by row (`JAR_BK`): A's lamp, B's, and a third colour where they overlap |
+| The engine | A slice of its own: the code and the 11 chance tables of 128 bytes, 1,408 bytes. Reads the bank on the screen, writes the other, as moss and mites does |
+| The cursor | The ball, as the jar's. One person plays; a second cursor waits on open item S |
+| The tools | FEED, CUT and SHAKE as jobs between generations, as the care's water and trimming are |
+
+Steps: the engine and the sowing, held to the rule book generation by generation; then the lamps and the cursor; then the tools; then the console's play; then the words and the end of a match.
+
+Speed, a guess: each byte asks seven questions of the tables where moss and mites asks three, so perhaps 0.9 generations a second watching and 2.4 in time lapse. A match of 150 generations would take about 3 minutes watching.
+
+**Zero page is the hard part.** The room has 64 bytes once the jar's first 22 are kept, and about 4 more can be found (the stack's spare bytes, `pour`). The engine needs about 47, as moss and mites does, and pointers to six tables that change with the strains, 12 bytes. The match needs about 14 more. That is about 73 against 68. Ways to close it: row pads doubling as job counters that are 0 while the engine works, as the jar does around `jr`; no waiting between generations; counts in 12 bits. Failing those, one pointer reloaded for every lookup, which costs speed.
+
 ## The cartridge
 
 3E, 32K, NTSC, documented opcodes only. Built on a copy of the lab kit in `kit/`, which is never edited here.
