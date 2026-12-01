@@ -2,6 +2,11 @@
 ; cartridge RAM, which takes the room's place in the window, so the kernel
 ; and everything that touches the picture live here.
 
+        IF RAM_JAR_B != RAM_JAR_A + 1
+            ECHO "JarPoke counts from one jar bank to the other"
+            ERR
+        ENDIF
+
 ; JarCall: from the jar room, run the routine at the start of slice X (a job
 ; of the engine, or of the care) and come back. Carry comes back too.
         SUBROUTINE
@@ -18,7 +23,7 @@ JarCall stx curslice
 JarPoke ldx #RAM_JAR_A
         stx $3E
         sta (jp),y
-        ldx #RAM_JAR_B
+        inx                     ; RAM_JAR_B
         stx $3E
         sta (jp),y
         ldx curslice
@@ -157,8 +162,8 @@ JarFloor
         lda #CELL_COL
         sta COLUP0
         sta COLUP1
-        jsr Return
-        jsr Return
+        jsr Return              ; 23: HMCLR lands 25 cycles after the HMOVE
+        nop                     ; 25
         sta HMCLR
         sta WSYNC
         lda #0                  ; the 128th line
@@ -197,9 +202,7 @@ JarPut  sta $3E
         sta JAR2_COL4+$400,y
         lda jr+5
         sta JAR2_COL5+$400,y
-        lda curslice
-        sta $3F
-        rts
+        jmp JarBack
 
 ; JarGetB: A = a jar bank, Y = a row's index. The second plane's six bytes to jr.
         SUBROUTINE
@@ -216,9 +219,7 @@ JarGetB sta $3E
         sta jr+4
         lda JAR2_COL5,y
         sta jr+5
-        lda curslice
-        sta $3F
-        rts
+        jmp JarBack
 
 ; JarGet: A = a jar bank, Y = a row's index. The row's six bytes to jr.
         SUBROUTINE
@@ -235,6 +236,6 @@ JarGet  sta $3E
         sta jr+4
         lda JAR_COL5,y
         sta jr+5
-        lda curslice
+JarBack lda curslice            ; the room's slice back in the window
         sta $3F
         rts

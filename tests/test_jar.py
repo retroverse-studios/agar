@@ -292,7 +292,14 @@ def shelf_checks(results, ok):
     ok(drawn(1) and words[0] == "     MOSS AND MITES     ", f"right lifts the second bottle: {words[0]}")
     lab.press("R")
     lab.frames(10)
-    ok(drawn(1), "and no further")
+    words = [read_line(lab, row) for row in (64, 72)]
+    ok(drawn(2) and words[0] == "       THE ARENA        ", f"right again lifts the third: {words[0]}")
+    lab.press("R")
+    lab.frames(10)
+    ok(drawn(2), "and no further")
+    lab.press("L")
+    lab.frames(10)
+    ok(drawn(1), "left goes back to the second")
 
     seen = []
     lab.press("D")

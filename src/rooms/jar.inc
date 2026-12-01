@@ -138,6 +138,28 @@ JarWork
         bmi .make
         rts
 
+;---------------------------------------------------------------- the arena
+; Room 3's start and work. Its own slices do them (arena.inc, and the engine
+; in arena_engine.inc), called from here so that JarCall comes back here.
+    IFNCONST TESTCARD
+        SUBROUTINE
+ArenaInit
+        lda #A_INIT
+ArenaWork
+        ldx #SL_ARENA
+        jsr JarCall             ; carry back: the engine may work
+        bcc .out
+.engine TIME_LEFT AENGINE_TICKS
+        bcc .out
+        ldx astage              ; each stage's slice
+        lda AStageSlice,x
+        tax
+        jsr JarCall
+        bcs .engine
+.out    rts
+AStageSlice .byte SL_ARJOBS, SL_ARJOBS, SL_ARENGINE, SL_ARJOBS, SL_ARENGINE, SL_ARJOBS, SL_ARJOBS, SL_ARJOBS, SL_ARJOBS
+    ENDIF
+
 ; The TIA for the jar, and the sprites and the cursor into place: the sprites
 ; make one picture 48 clocks wide, and the playfield, reflected, is the
 ; glass. Done every frame, since the kit moves the sprites for its text.

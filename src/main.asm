@@ -16,6 +16,9 @@ SL_CARE         = 4             ; water, trimming and the lid
 SL_MITES        = 5             ; a generation of moss and mites
 SL_CARD         = 6             ; the test card, in that build only
 SL_SHELF        = 7             ; the shelf, room 0
+SL_ARENA        = 8             ; the arena, room 3
+SL_ARENGINE     = 9             ; the arena's engine: half a row at a time, and the chances
+SL_ARJOBS       = 10            ; and its other jobs
 SL_MENU         = SL_JAR        ; the kit's name for room 0's slice
 
         include "kit_defs.inc"
@@ -31,6 +34,13 @@ JARZP_END
         ENDIF
         IF ECULT_END - ECULT != 48
             ECHO "the cultures' shared variables are not 48 bytes"
+            ERR
+        ENDIF
+; The arena's variables, laid over the jar's from `tool` (arena_zp.inc).
+        org tool
+        include "rooms/arena_zp.inc"
+        IF AENG_END > culture
+            ECHO "the arena's variables reach `culture`:", [AENG_END - culture]d, "bytes too many"
             ERR
         ENDIF
 ZPEND   = JARZP_END             ; for the tests' stack check
@@ -78,9 +88,30 @@ ZPEND   = JARZP_END             ; for the tests' stack check
         ECHO "slice 7, the shelf:", [$F800 - *]d, "bytes free"
     ENDIF
 
-; The empty slices, up to the fixed one.
-        org 8 * $800
+        org SL_ARENA * $800
         rorg $F000
-        ds (SLICES - 9) * $800, $FF
+    IFNCONST TESTCARD
+        include "rooms/arena.inc"
+        ECHO "slice 8, the arena:", [$F800 - *]d, "bytes free"
+    ENDIF
+
+        org SL_ARENGINE * $800
+        rorg $F000
+    IFNCONST TESTCARD
+        include "rooms/arena_engine.inc"
+        ECHO "slice 9, the arena's engine:", [$F800 - *]d, "bytes free"
+    ENDIF
+
+        org SL_ARJOBS * $800
+        rorg $F000
+    IFNCONST TESTCARD
+        include "rooms/arena_jobs.inc"
+        ECHO "slice 10, the arena's other jobs:", [$F800 - *]d, "bytes free"
+    ENDIF
+
+; The empty slices, up to the fixed one.
+        org 11 * $800
+        rorg $F000
+        ds (SLICES - 12) * $800, $FF
 
         include "kit_fixed.inc"

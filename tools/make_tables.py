@@ -120,6 +120,56 @@ def mites_tables():
             + "\n; The bits set in each byte.\nMPop\n" + byte_lines([bin(v).count("1") for v in range(256)]))
 
 
+def arena_engine_tables():
+    """The arena engine's tables, from sims/arena_cart.py. -> (rows, jobs):
+    the text of arena_rows_tables.inc, for the slice that works out a row:
+    the 11 chance tables of 128 bytes and the masks; and of
+    arena_jobs_tables.inc, for the slice that does the rest: which table each
+    chance is in, the masks again, and the two the sowing reads."""
+    import arena_cart as ac
+    shut = mm.jar_mask(W, False)
+    masks = [0]
+    for y in range(ac.ROWS):
+        if shut[y] not in masks:
+            masks.append(shut[y])
+    full = next(y for y in range(ac.ROWS) if shut[y] == (1 << W) - 1)
+    assert all(shut[y] == (1 << W) - 1 for y in range(full, ac.ROWS)), "the jar is full width from its neck down"
+    at = [5] + [6 * masks.index(shut[y]) + 5 for y in range(full)]
+    mask_bytes = byte_lines([b for m in masks for b in row_bytes(m)])
+    nums = ac.FRACTIONS
+    head = "; Made by tools/make_tables.py from sims/arena_cart.py. Do not edit.\n"
+    rows = [head, "\n; The jar's masks, six bytes each, the lid on.\nAMasks\n" + mask_bytes,
+            "\n; The chances: each bit set in exactly n of 128 bytes, for a chance of n in 128.\n"]
+    for n in nums:
+        rows.append(f"AC{n}\n" + byte_lines(ac.TABLE[n]))
+    rows.append("; A coin: which strain may try for an empty cell both may take. Set: A.\nACoin\n" + byte_lines(ac.COIN))
+    jobs = [head]
+    jobs.append(f"A_OFF_ATTACK    = {ac.OFF_ATTACK}\nA_OFF_AGE       = {ac.OFF_AGE}\n")
+    jobs.append(f"A_SPLIT         = {ac.SPLIT}\nA_NOISE_STEP    = {ac.NOISE_STEP}\n")
+    jobs.append(f"A_LAMP_H        = {ac.LAMP_H}\nA_LAMP_BOOST    = {ac.LAMP_BOOST}\n")
+    jobs.append("A_SOW_SECOND    = 50             ; the second sowing table is read this far on\n")
+    jobs.append(f"A_FULL_FROM     = {full}             ; rows from here down are the jar's full width\n")
+    jobs.append(f"A_FULL_AT       = {6 * masks.index((1 << W) - 1) + 5}\n")
+    jobs.append("\n; By row + 1, down to the neck: the place in the masks of the row's last byte.\nAMaskAt\n" + byte_lines(at))
+    jobs.append("ASMasks\n" + mask_bytes)
+    jobs.append("\n; Which table a chance is in: by spread level 0 to 6, by bite - armour + 4, by life 0 to 4.\n")
+    jobs.append("ASprT\n" + byte_lines([nums.index(n) for n in ac.SPREAD]))
+    jobs.append("AAtkT\n" + byte_lines([nums.index(n) for n in ac.ATTACK]))
+    jobs.append("AAgeT\n" + byte_lines([nums.index(n) for n in ac.AGE]))
+    jobs.append("ATabLo\n        .byte " + ", ".join(f"<AC{n}" for n in nums) + "\n")
+    jobs.append("ATabHi\n        .byte " + ", ".join(f">AC{n}" for n in nums) + "\n")
+    jobs.append("\n; The two tables the sowing reads, 1 in 2 and 1 in 4, as AC64 and AC32.\n")
+    jobs.append("AS64\n" + byte_lines(ac.TABLE[64]) + "AS32\n" + byte_lines(ac.TABLE[32]))
+    return "".join(rows), "".join(jobs)
+
+
+def arena_tables():
+    """The arena room's ROM tables: the glass with the lid on."""
+    shut = [drawn(y, False) for y in range(PICTURE_ROWS)]
+    return ("; Made by tools/make_tables.py from sims/moss_model.py. Do not edit.\n"
+            "; The glass with the lid on, as the picture's table holds it, rows 0 to 62.\nAPF2\n" + byte_lines(shut))
+
+
 def spore_tables():
     j = mm.Jar()
     top = j.cursor[1] - 3
@@ -132,7 +182,7 @@ def spore_tables():
 # Bottles stand on a plank, each 16 cells wide, two bytes of a row. The one in
 # hand is lifted. A bottle's first plane is its glass and its moss; the second
 # adds the culture's second kind, half a cell high (decision 25).
-SHELF_NAMES = ["LIFE MOSS", "MOSS AND MITES"]
+SHELF_NAMES = ["LIFE MOSS", "MOSS AND MITES", "THE ARENA"]
 SHELF_SLOTS = {1: [2], 2: [1, 3], 3: [0, 2, 4]}
 BOTTLE = [
     "......####......",
@@ -186,6 +236,11 @@ def bottle_planes(culture):
                 if culture == 0:
                     if k < 110:
                         moss |= 1 << (15 - x)
+                elif culture == 2:      # the arena: two strains, half and half
+                    if k < 60:
+                        moss |= 1 << (15 - x)
+                    elif k > 195:
+                        mites |= 1 << (15 - x)
                 elif k < 80:
                     moss |= 1 << (15 - x)
                 elif k > 215:
@@ -292,6 +347,13 @@ def main():
         f.write(mites_tables())
     with open(os.path.join(out, "engine_tables.inc"), "w") as f:
         f.write(engine_tables())
+    rows_text, jobs_text = arena_engine_tables()
+    with open(os.path.join(out, "arena_rows_tables.inc"), "w") as f:
+        f.write(rows_text)
+    with open(os.path.join(out, "arena_jobs_tables.inc"), "w") as f:
+        f.write(jobs_text)
+    with open(os.path.join(out, "arena_tables.inc"), "w") as f:
+        f.write(arena_tables())
     rows = card_rows()
     with open(os.path.join(out, "card.inc"), "w") as f:
         f.write("; Made by tools/make_tables.py. Do not edit.\n")

@@ -83,7 +83,29 @@ ROOM_JAR        = 0
 ROOM_SHELF      = 0
 ROOM_JAR        = 1
 ROOM_LAPSE      = 2             ; the jar, with time lapse's kernel
+ROOM_ARENA      = 3             ; breed and battle
+ARENA_BOTTLE    = 2             ; the shelf's bottle for it
     ENDIF
+
+; The arena (arena.inc, arena_engine.inc).
+A_INIT          = $80           ; ArenaEntry's A: start the room
+A_CELL_COL      = $36           ; both strains' colour: A fills a cell, B half of one
+AS_BEGIN        = 0             ; the engine's stages: a generation begins
+AS_SET1         = 1             ; the pointers set for the first half of a row
+AS_ROW          = 2             ; the first half of a row
+AS_SET2         = 3             ; the pointers set again
+AS_ROW2         = 4             ; the second half
+AS_OUT          = 5             ; the row written out, the next fetched
+AS_WAIT         = 6             ; the generation shown
+AS_SEED         = 7             ; a new match sown, a row a job
+AS_STOP         = 8             ; the match is over
+AENGINE_TICKS   = 4             ; the least any engine job asks for
+ASOW_TICKS      = 26            ; timer ticks for a row sown
+ABEGIN_TICKS    = 26            ; a generation begun
+AROW_TICKS      = 30            ; half a row
+ASET_TICKS      = 9             ; the pointers set: 433 cycles measured
+AOUT_TICKS      = 18            ; the row out and the next in
+AMAKE_TICKS     = 20            ; a row of the picture made
 LAPSE_TIM1      = 127           ; time lapse's kernel: timer ticks for its first 108 lines,
 LAPSE_TIM2      = 18            ; and for the last 16. The kit's timer macros take 127 at most
 

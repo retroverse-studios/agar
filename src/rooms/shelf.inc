@@ -159,8 +159,11 @@ ShelfInput
         bpl .out
 .pour   lda pick
         sta culture
-        lda #ROOM_JAR
-        sta nextroom
+        ldx #ROOM_JAR
+        cmp #ARENA_BOTTLE
+        bne .room
+        ldx #ROOM_ARENA         ; breed and battle has a room of its own
+.room   stx nextroom
 .out    rts
 .set    lda joyNew
         and #$C0                ; left or right: the other setting

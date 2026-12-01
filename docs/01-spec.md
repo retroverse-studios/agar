@@ -13,7 +13,7 @@ Written 2026-11-30, with the first three stages built. Brought up to date 2026-1
 | M4 | Moss and mites on the cartridge: `sims/mites_model.py` is the rule, `src/rooms/mites.inc` the engine, with every tool | Built and checked. About 1.3 generations a second left alone, against Life's 4 |
 | M5 | The shelf: choose a culture off a shelf and pour it into the jar, a short scene, then watch. Experiment settings: length and time lapse | Built and checked. Half the rows is not built: open item M |
 | M6 | Breed and battle in the browser: `sims/arena.html`, with its rules in `sims/arena_model.js`. Lamps and tools added the same day | Built and checked, 2026-12-01. Not played yet |
-| M7 | The arena on the cartridge, two strains, on M4's engine, with the lamps and the tools (decisions 41 to 44) | |
+| M7 | The arena on the cartridge, two strains, with the lamps and the tools (decisions 41 to 44) | Under way. The engine is built and checked, 2026-12-01: a match between two wild strains, from the third bottle on the shelf |
 | M8 | The lab on the cartridge: wild samples, the shelf, crossing, codes | |
 | M9 | Sound, a title, the manual | The landing page and the browser player were built early, on 2026-12-01, with version 0.5 |
 
@@ -32,11 +32,21 @@ On 2026-12-01 Michael chose breed and battle (`decisions.md`, 34 and 35), which 
 | The cursor | The ball, as the jar's. One person plays; a second cursor waits on open item S |
 | The tools | FEED, CUT and SHAKE as jobs between generations, as the care's water and trimming are |
 
-Steps: the engine and the sowing, held to the rule book generation by generation; then the lamps and the cursor; then the tools; then the console's play; then the words and the end of a match.
+Steps: the engine and the sowing, held to the rule book generation by generation (done); then the lamps and the cursor; then the tools; then the console's play; then the words and the end of a match.
 
-Speed, a guess: each byte asks seven questions of the tables where moss and mites asks three, so perhaps 0.9 generations a second watching and 2.4 in time lapse. A match of 150 generations would take about 3 minutes watching.
+**As built.** The arena is room 3. Its start and work are a few bytes in the jar's slice (`ArenaInit`, `ArenaWork` in `jar.inc`), which call its own slices with `JarCall`, so that the call comes back to a slice that knows where to go next:
 
-**Zero page is the hard part.** The room has 64 bytes once the jar's first 22 are kept, and about 4 more can be found (the stack's spare bytes, `pour`). The engine needs about 47, as moss and mites does, and pointers to six tables that change with the strains, 12 bytes. The match needs about 14 more. That is about 73 against 68. Ways to close it: row pads doubling as job counters that are 0 while the engine works, as the jar does around `jr`; no waiting between generations; counts in 12 bits. Failing those, one pointer reloaded for every lookup, which costs speed.
+| Slice | What | Free, measured |
+| --- | --- | --- |
+| 8 | The room: a match begun, two wild strains drawn, the jar made, the TIA each frame (`arena.inc`) | 1,590 bytes |
+| 9 | Half a row of the next generation, and the 11 chance tables (`arena_engine.inc`) | 222 bytes |
+| 10 | The engine's other jobs: sowing, a generation begun, the pointers set, a row written out, the generation shown (`arena_jobs.inc`) | 1,117 bytes |
+
+A row is four jobs: the pointers, bytes 5 to 3, the pointers again, bytes 2 to 0, then out. Four of the six pointers are pairs of the kit's scratch, which the kernel and the text use between frames, so the job that sets them waits until there is time for the half row after it too.
+
+The arena's variables are 65 bytes, laid over the jar's from `tool` to the byte before `culture` (`arena_zp.inc`). The first 22 bytes of the jar's, which the kernel and the row routines use, stay where they are.
+
+`tests/test_arena.py` pours the third bottle three times, reads the strains and the seed from the cartridge, and holds both planes to `sims/arena_cart.py` after every generation. Measured: 0.65 generations a second watching. A match of 150 generations would take about 4 minutes, so the cartridge will want shorter matches, time lapse, or a faster engine. The pointers are set twice a row, 433 cycles each time, which is the first place to look.
 
 ## The cartridge
 
@@ -51,8 +61,9 @@ Speed, a guess: each byte asks seven questions of the tables where moss and mite
 | 4 | The care: water, trimming, the lid | 1K |
 | 5 | Moss and mites | A few bytes, inside the gap before its tables |
 | 6 | The test card, in that build only | |
-| 7 | The shelf | 1,004 bytes |
-| 8 to 14 | Empty | 2K each |
+| 7 | The shelf | 884 bytes |
+| 8 to 10 | The arena: see "The arena on the cartridge" | |
+| 11 to 14 | Empty | 2K each |
 | 15 | The kit's fixed slice, with the jar's kernel and RAM routines | 0 bytes |
 
 Zero page: the room uses all 86 of its bytes, `culture` takes one of the stack's (decision 27), and the shelf's settings, the generation count and the pour take the high bytes of the kit's multiply pointers (decision 30). The fixed slice is full. Anything more for it has to free bytes first.
