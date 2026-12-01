@@ -6,6 +6,8 @@ Living patterns for the Atari 2600, in the spirit of a mad scientist's bench. Cu
 
 **Status, 2026-12-01:** an early cartridge and a Python version. The cartridge starts on a shelf of two cultures: a moss that follows Life's rule and sends out spores, and moss with mites that eat it. Choose a bottle and it is poured into a jar. The player has water, trimming, the light, warmth and the lid, and can run an experiment for a set number of generations, or in time lapse. Other kinds of moss and spore codes are in the Python version only. The cartridge has run in emulators with no window and has not been played in Stella or on a console.
 
+The game it is heading for is breed and battle: breed a strain from wild samples, then send it into an arena against the console, a friend, or three friends. That is a prototype in the browser so far, `sims/arena.html`.
+
 ![The shelf](docs/img/shelf.png) ![The pour](docs/img/pour.png)
 
 Play it in the browser, or download the ROM, at <https://agar.retroverse.studio>.
@@ -61,6 +63,10 @@ python3 test_model.py    # the checks
 python3 keeper.py        # can each kind of moss be kept alive
 ```
 
+## Breed and battle
+
+`sims/arena.html` opens in any browser, with nothing to install. In the lab, take wild samples, cross two to get three offspring, and keep the best. Each strain is a cell or a mite with four traits, spread, bite, armour and life, that always add up to 12, and a five character code that brings it back. In the arena, one player's two strains, one player against the console, or two players fight it out. Each player has a cursor, a lamp that makes their strain spread faster where it shines, and three tools: FEED, CUT and SHAKE. Four players can also try it, with no tools. The rules are in `sims/arena_model.js` and `node sims/test_arena.js` checks them.
+
 ## The culture lab
 
 `sims/lab.html` opens in any browser, with nothing to install. It is where ideas are tried before they go near the cartridge: six creature challenges, and a free lab with Life's family, moss and mites, rock, paper, scissors, and red against blue. Its settings show which speed-ups would cost what on the console. `docs/manual-cellular-automata.md` is a draft of the manual's section on the ideas behind it.
@@ -71,7 +77,7 @@ python3 keeper.py        # can each kind of moss be kept alive
 | --- | --- |
 | `src/` | The 6507 assembly |
 | `kit/` | A copy of the lab kit the cartridge is built on: see `kit/KIT.md` |
-| `sims/` | The Python version. It is the rule book the cartridge is tested against |
+| `sims/` | The Python version, the rule book the cartridge is tested against. Also the culture lab and the breed and battle prototype, both pages for a browser |
 | `tests/` | The cartridge against the rule book |
 | `tools/` | The table maker and the screenshot taker |
 | `docs/` | The spec, the decisions and the pictures |

@@ -1,0 +1,618 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agar arena</title>
+<style>
+  :root {
+    --bg: #f6f4ee; --panel: #ffffff; --ink: #1d1c19; --muted: #6b675d; --line: #dcd7ca; --accent: #2f6f3e;
+    --jar: #23201a; --c1: #d94040; --c2: #3a78d6; --c3: #2f9e46; --c4: #d99a16; --c0: #8a8578;
+    --radius: 8px; --font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #15140f; --panel: #1e1d17; --ink: #ece8dc; --muted: #a29d8e; --line: #36332a; --accent: #6cc17f;
+      --jar: #0d0c09; --c1: #f06060; --c2: #5a95f0; --c3: #4cc066; --c4: #f0b43a; --c0: #8f8a7c;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #15140f; --panel: #1e1d17; --ink: #ece8dc; --muted: #a29d8e; --line: #36332a; --accent: #6cc17f;
+    --jar: #0d0c09; --c1: #f06060; --c2: #5a95f0; --c3: #4cc066; --c4: #f0b43a; --c0: #8f8a7c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 var(--font); }
+  main { max-width: 1040px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 20px; margin: 0; }
+  h2 { font-size: 15px; margin: 0 0 8px; }
+  p { margin: 0 0 8px; }
+  .muted { color: var(--muted); }
+  .top { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
+  .clock { font-variant-numeric: tabular-nums; color: var(--muted); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 10px; }
+  button, select, input { font: inherit; color: inherit; }
+  button, select { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; }
+  input[type="text"] { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; width: 7.5em; text-transform: uppercase; letter-spacing: 0.08em; }
+  button { cursor: pointer; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button.primary { background: var(--accent); color: var(--bg); border-color: transparent; font-weight: 600; }
+  .tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+  .tabs button[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: transparent; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
+  .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .tube { border: 1px solid var(--line); border-top: 4px solid var(--c); border-radius: 6px; padding: 8px 10px; background: var(--bg); }
+  .tube.empty { border-style: dashed; border-top-width: 1px; color: var(--muted); display: flex; align-items: center; justify-content: center; min-height: 150px; }
+  .tube.chosen { outline: 2px solid var(--c); outline-offset: 1px; }
+  .code { font: 600 16px/1.2 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: 0.08em; }
+  .kind { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+  .trait { display: grid; grid-template-columns: 2.6em 1fr; align-items: center; font: 12px ui-monospace, Menlo, monospace; }
+  .pips { display: flex; gap: 2px; }
+  .pip { width: 12px; height: 8px; border-radius: 2px; background: var(--line); }
+  .pip.on { background: var(--c); }
+  .trait.mut > span:first-child { font-weight: 700; text-decoration: underline 2px var(--c); text-underline-offset: 2px; }
+  .tube .acts { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .tube .acts button, .tube .acts label { font-size: 12px; padding: 2px 7px; }
+  .tube .acts label { display: inline-flex; gap: 4px; align-items: center; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+  .note { min-height: 1.45em; }
+  .bad { color: var(--c1); }
+  .arena { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+  .jarcol { width: 240px; flex: none; }
+  #jar { width: 240px; height: 300px; border-radius: 6px; background: var(--jar); display: block; touch-action: none; cursor: crosshair; }
+  .strip { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+  .strip b { width: 100%; font-size: 12px; }
+  .strip button { font: 600 12px ui-monospace, Menlo, monospace; padding: 3px 6px; border-color: var(--c); }
+  .strip button[aria-pressed="true"] { background: var(--c); color: var(--bg); }
+  .keys { font-size: 12px; margin-top: 6px; }
+  .side { flex: 1 1 300px; min-width: 0; }
+  #chart { width: 100%; height: 200px; display: block; }
+  .slots { display: grid; gap: 6px; margin-bottom: 10px; }
+  .slot { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .swatch { width: 14px; height: 14px; border-radius: 3px; background: var(--c); flex: none; }
+  .result { font-weight: 600; min-height: 1.45em; }
+  table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 3px 12px 3px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .how p, .how li { max-width: 68ch; }
+  .how ul { padding-left: 20px; margin: 0 0 8px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div>
+      <h1>Agar: breeding lab and arena</h1>
+      <div class="muted">A prototype for the cartridge. Breed a strain in the lab, then send it to the arena.</div>
+    </div>
+    <div class="clock" id="clock"></div>
+  </div>
+
+  <div class="row">
+    <label>Game <select id="mode">
+      <option value="solo">One player, your strain against your strain</option>
+      <option value="console" selected>One player against the console</option>
+      <option value="two">Two players</option>
+      <option value="four">Four players</option>
+    </select></label>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-tab="lab" aria-selected="true">Lab</button>
+      <button role="tab" data-tab="arena" aria-selected="false">Arena</button>
+      <button role="tab" data-tab="how" aria-selected="false">How it works</button>
+    </div>
+  </div>
+
+  <section id="tab-lab">
+    <div class="row tabs" id="players" role="tablist"></div>
+    <div class="panel">
+      <h2 id="shelfTitle"></h2>
+      <div class="row">
+        <button id="sample">Take a wild sample</button>
+        <label>Mutation <select id="rate">
+          <option value="0.0625">1 in 16</option><option value="0.125" selected>1 in 8</option><option value="0.25">1 in 4</option>
+        </select></label>
+        <button id="cross" class="primary">Cross the two chosen</button>
+        <label>Code <input id="codeIn" type="text" maxlength="7" placeholder="K7Q2M" autocomplete="off" spellcheck="false"></label>
+        <button id="codeAdd">Add</button>
+      </div>
+      <div class="note muted" id="labNote" aria-live="polite"></div>
+      <div class="shelf" id="shelf"></div>
+    </div>
+    <div class="panel" id="brood" hidden>
+      <h2>Offspring</h2>
+      <p class="muted">Keep the ones you want on the shelf. The rest are poured away at the next cross. An underlined trait mutated.</p>
+      <div class="shelf" id="offspring"></div>
+    </div>
+  </section>
+
+  <section id="tab-arena" hidden>
+    <div class="panel">
+      <div class="slots" id="slots"></div>
+      <div class="row">
+        <label>Length <select id="length"><option value="150">150 generations</option><option value="300" selected>300 generations</option><option value="600">600 generations</option></select></label>
+        <label>Tools <select id="tools">
+          <option value="on">Lamps and tools</option><option value="off">None, light everywhere</option>
+        </select></label>
+        <label>Speed <select id="speed">
+          <option value="watch">As the console, watching</option>
+          <option value="lapse" selected>As the console, time lapse</option>
+          <option value="fast">Fast, for trying things</option>
+        </select></label>
+        <button id="go" class="primary">Start the match</button>
+        <button id="pause" disabled>Pause</button>
+      </div>
+      <div class="muted" id="estimate"></div>
+    </div>
+    <div class="panel">
+      <div class="arena">
+        <div class="jarcol">
+          <canvas id="jar" width="240" height="300" aria-label="The arena jar"></canvas>
+          <div id="strips"></div>
+          <div class="muted keys" id="keys"></div>
+        </div>
+        <div class="side">
+          <div class="result" id="result" aria-live="polite"></div>
+          <div class="muted" id="gen"></div>
+          <canvas id="chart" aria-label="Each strain's cells, generation by generation"></canvas>
+          <div id="score"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="tab-how" class="how" hidden>
+    <div class="panel">
+      <h2>The game</h2>
+      <p>Nobody starts with a ready-made strain. Each player takes wild samples in the lab, crosses them, keeps the best offspring, and sends one strain to the arena. Strains fight on their own. The arena is where you find out whether your breeding worked, and the lamp and tools let you help it along.</p>
+      <ul>
+        <li>Each player starts with 4 wild samples and earns another after every match. The shelf holds 6 tubes.</li>
+        <li>A cross makes 3 offspring. Each trait comes from one parent or the other. The traits are then brought back to the budget of 12, and each may mutate, moving a point to or from another trait. At the rate chosen, each trait may mutate, and the kind may flip between cell and mite at half that rate.</li>
+        <li>A strain's code, five characters, is everything about it. Write it down and type it in again next time, or give it to a friend.</li>
+        <li>A match ends when one strain is left, or at its length, when the strain with most cells wins.</li>
+      </ul>
+      <h2>Tools</h2>
+      <p>With tools on, each player has a cursor, a lamp and three tools. Two strains start top and bottom. The tools are smaller than the strain: in trials played by the console, a clearly stronger strain still won about 4 matches in 5 when only the weaker side used them.</p>
+      <table>
+        <tr><th>Tool</th><th>Charges</th><th>What it does</th></tr>
+        <tr><td>LAMP</td><td>Always</td><td>Your lamp lights a band of <span id="tLampH"></span> rows. In it your strain spreads two levels faster. Hold the button and the lamp follows the cursor</td></tr>
+        <tr><td>FEED</td><td id="tFeed"></td><td>A drop of food: about half the empty cells in a 5 by 5 square, near your strain, become your strain</td></tr>
+        <tr><td>CUT</td><td id="tCut"></td><td>Cuts a 3 by 3 square clean, whoever is in it</td></tr>
+        <tr><td>SHAKE</td><td>1 a match</td><td>Jolts the jar: each band of 8 columns slides up or down by up to 3 rows. On the console, waggle the stick</td></tr>
+      </table>
+      <p></p>
+      <p>Keys: player 1 moves with W, A, S and D, uses a tool with Space and chooses one with 1 to 4. Player 2 uses the arrows, Enter, and 7 to 0. With one player, the arrows and Enter work too, and so does the mouse on the jar. The console plays its strain with the same tools.</p>
+      <h2>A strain</h2>
+      <table>
+        <tr><th>Trait</th><th>Levels 1 to 5</th><th>What it does</th></tr>
+        <tr><td>SPR, spread</td><td id="tSpr"></td><td>The chance of taking an empty cell beside it, each generation</td></tr>
+        <tr><td>BIT, bite</td><td rowspan="2" id="tAtk"></td><td rowspan="2">A cell touching an enemy is attacked once a generation. The chance it falls depends on the attacker's bite less its own armour</td></tr>
+        <tr><td>ARM, armour</td></tr>
+        <tr><td>LIF, life</td><td id="tAge"></td><td>The chance of dying of age, each generation</td></tr>
+      </table>
+      <p></p>
+      <p><b>Cells</b> grow into empty space. What a cell beats, it kills, and the space is left empty.</p>
+      <p><b>Mites</b> grow only by eating. What a mite beats becomes a mite. A mite takes an empty cell only if prey is beside it too. A mite strain that runs out of prey dies out. Mites are drawn hollow.</p>
+      <p>The four traits always add up to 12, so every strain gives something up. The tables were chosen by playing all 170 possible strains against random others: no trait level is worth much more than another, cells and mites win about as often, and the best strains win about 4 matches in 5.</p>
+      <h2>On the cartridge</h2>
+      <p>The speeds marked "as the console" are guesses from moss and mites, which runs at 1.2 generations a second watching and 3.2 in time lapse. Four strains will be slower, guessed here at two thirds of that. Every chance is a fraction over a power of two, so the console can roll it with one table lookup. Showing four strains in a jar that can draw one colour a line is not solved yet.</p>
+    </div>
+  </section>
+</main>
+
+<script src="arena_model.js"></script>
+<script>
+"use strict";
+const A = window.Arena;
+const $ = id => document.getElementById(id);
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const frac = p => { for (const d of [2, 4, 8, 16, 32, 64, 128, 256, 512]) { const n = p * d; if (Math.abs(n - Math.round(n)) < 1e-9) return `${Math.round(n)}/${d}`; } return p.toFixed(3); };
+
+const SHELF = 6, START_SAMPLES = 4;
+const TOOL_LIST = ["lamp", "feed", "cut", "shake"], TOOL_LABEL = ["LAMP", "FEED", "CUT", "SHAKE"];
+const COLOR_NAMES = ["Red", "Blue", "Green", "Yellow"];
+const PLAYERS_BY_MODE = { solo: 1, console: 1, two: 2, four: 4 };
+// Generations a second as the console: two strains as moss and mites, four at two thirds of it (a guess).
+const RATE = { watch: [1.2, 0.8], lapse: [3.2, 2.1], fast: [40, 40] };
+
+const rnd = A.mulberry32((Date.now() ^ (Math.random() * 2 ** 31)) >>> 0);
+const S = {
+  mode: "console", tab: "lab", lab: 0, started: Date.now(), crosses: 0, matches: 0, draws: 0,
+  players: [1, 2, 3, 4].map(n => ({ name: `Player ${n}`, color: `--c${n}`, shelf: [], samples: START_SAMPLES, parents: [], offspring: [], wins: 0 })),
+  slots: [], arena: null, running: false, over: null, acc: 0, last: 0, consoleWins: 0, consoleStrain: null,
+};
+
+// ---- the lab
+
+function traitsHtml(s, mutated) {
+  return s.t.map((v, k) => `<div class="trait${mutated && mutated.includes(A.TRAITS[k]) ? " mut" : ""}" title="${A.TRAIT_NAMES[k]} ${v}">
+    <span>${A.TRAITS[k]}</span><span class="pips">${[1, 2, 3, 4, 5].map(l => `<span class="pip${l <= v ? " on" : ""}"></span>`).join("")}</span></div>`).join("");
+}
+function kindLine(s, mutated) {
+  const flip = mutated && mutated.includes("KIND") ? " <b>(flipped)</b>" : "";
+  return `${A.KIND_NAMES[s.kind]}${flip} · ${s.gen ? `bred ${s.gen} time${s.gen > 1 ? "s" : ""}` : "wild"}`;
+}
+function tubeHtml(s, color, extra, chosen) {
+  return `<div class="tube${chosen ? " chosen" : ""}" style="--c: var(${color})">
+    <div class="code">${A.encode(s)}</div><div class="kind">${kindLine(s, s.mutated)}</div>${traitsHtml(s, s.mutated)}
+    <div class="acts">${extra}</div></div>`;
+}
+function note(text, bad) { $("labNote").textContent = text; $("labNote").className = "note " + (bad ? "bad" : "muted"); }
+
+function renderPlayers() {
+  const n = PLAYERS_BY_MODE[S.mode];
+  if (S.lab >= n) S.lab = 0;
+  $("players").hidden = n === 1;
+  $("players").innerHTML = S.players.slice(0, n).map((p, i) =>
+    `<button role="tab" data-player="${i}" aria-selected="${i === S.lab}" style="border-top: 3px solid var(${p.color})">${p.name}</button>`).join("");
+}
+function renderLab() {
+  renderPlayers();
+  const p = S.players[S.lab];
+  $("shelfTitle").textContent = `${p.name}'s shelf, ${p.shelf.length} of ${SHELF} tubes`;
+  $("sample").textContent = `Take a wild sample (${p.samples} left)`;
+  $("sample").disabled = !p.samples || p.shelf.length >= SHELF;
+  $("cross").disabled = p.parents.length !== 2;
+  let html = p.shelf.map((s, i) => {
+    const on = p.parents.includes(i);
+    return tubeHtml(s, p.color, `<label><input type="checkbox" data-parent="${i}"${on ? " checked" : ""}> parent</label><button data-pour="${i}">Pour away</button>`, on);
+  }).join("");
+  for (let i = p.shelf.length; i < SHELF; i++)
+    html += `<div class="tube empty" style="--c: var(${p.color})">${i === 0 && !p.shelf.length ? "Empty. Take a wild sample to start." : "Empty"}</div>`;
+  $("shelf").innerHTML = html;
+  $("brood").hidden = !p.offspring.length;
+  $("offspring").innerHTML = p.offspring.map((s, i) => tubeHtml(s, p.color, `<button data-keep="${i}">Keep</button>`)).join("");
+}
+function addToShelf(p, s) {
+  if (p.shelf.length >= SHELF) { note("The shelf is full. Pour a tube away first.", true); return false; }
+  p.shelf.push({ kind: s.kind, t: s.t.slice(), gen: s.gen });
+  return true;
+}
+
+$("players").addEventListener("click", e => { const b = e.target.closest("[data-player]"); if (b) { S.lab = +b.dataset.player; note(""); renderLab(); } });
+$("sample").onclick = () => {
+  const p = S.players[S.lab];
+  if (!p.samples || !addToShelf(p, A.wild(rnd))) return;
+  p.samples--; note(p.samples ? "" : "No wild samples left. You earn another after each match.");
+  renderLab();
+};
+$("shelf").addEventListener("change", e => {
+  const box = e.target.closest("[data-parent]"); if (!box) return;
+  const p = S.players[S.lab], i = +box.dataset.parent;
+  p.parents = p.parents.filter(j => j !== i);
+  if (box.checked) { p.parents.push(i); if (p.parents.length > 2) p.parents.shift(); }
+  renderLab();
+});
+$("shelf").addEventListener("click", e => {
+  const b = e.target.closest("[data-pour]"); if (!b) return;
+  const p = S.players[S.lab], i = +b.dataset.pour;
+  p.shelf.splice(i, 1);
+  p.parents = p.parents.filter(j => j !== i).map(j => j > i ? j - 1 : j);
+  note(""); renderLab(); renderSlots();
+});
+$("cross").onclick = () => {
+  const p = S.players[S.lab];
+  if (p.parents.length !== 2) return;
+  const [a, b] = p.parents.map(i => p.shelf[i]), rate = +$("rate").value;
+  p.offspring = [0, 1, 2].map(() => A.cross(a, b, rate, rnd));
+  S.crosses++;
+  note(`Crossed ${A.encode(a)} with ${A.encode(b)}.`);
+  renderLab();
+};
+$("offspring").addEventListener("click", e => {
+  const b = e.target.closest("[data-keep]"); if (!b) return;
+  const p = S.players[S.lab], i = +b.dataset.keep;
+  if (addToShelf(p, p.offspring[i])) { p.offspring.splice(i, 1); note(""); }
+  renderLab(); renderSlots();
+});
+function addCode() {
+  const p = S.players[S.lab], s = A.decode($("codeIn").value);
+  if (!s) { note("That code is not right. Check each character.", true); return; }
+  if (addToShelf(p, s)) { $("codeIn").value = ""; note(`${A.encode(s)} is on the shelf.`); }
+  renderLab(); renderSlots();
+}
+$("codeAdd").onclick = addCode;
+$("codeIn").addEventListener("keydown", e => { if (e.key === "Enter") addCode(); });
+
+// ---- the arena
+
+function slotPlan() {
+  if (S.mode === "solo") return [{ owner: 0 }, { owner: 0 }];
+  if (S.mode === "console") return [{ owner: 0 }, { owner: "console" }];
+  if (S.mode === "two") return [{ owner: 0 }, { owner: 1 }];
+  return [{ owner: 0 }, { owner: 1 }, { owner: 2 }, { owner: 3 }];
+}
+function renderSlots() {
+  const plan = slotPlan();
+  S.slots = plan.map((s, k) => ({ ...s, pick: S.slots[k] && S.slots[k].owner === s.owner ? S.slots[k].pick : (S.mode === "solo" ? k : 0) }));
+  $("slots").innerHTML = S.slots.map((s, k) => {
+    const color = `--c${k + 1}`;
+    if (s.owner === "console") {
+      const shown = S.consoleStrain && S.arena ? ` Its strain this match: <b>${A.encode(S.consoleStrain)}</b>, ${A.KIND_NAMES[S.consoleStrain.kind]} ${S.consoleStrain.t.map((v, i) => A.TRAITS[i] + v).join(" ")}.` : "";
+      return `<div class="slot"><span class="swatch" style="--c: var(${color})"></span><b>The console</b><span class="muted">a wild strain, new each match.${shown}</span></div>`;
+    }
+    const p = S.players[s.owner];
+    if (!p.shelf.length) return `<div class="slot"><span class="swatch" style="--c: var(${color})"></span><b>${p.name}</b><span class="bad">has nothing on the shelf. Go to the lab first.</span></div>`;
+    if (s.pick >= p.shelf.length) s.pick = 0;
+    const opts = p.shelf.map((t, i) => `<option value="${i}"${i === s.pick ? " selected" : ""}>${A.encode(t)}, ${A.KIND_NAMES[t.kind]} ${t.t.map((v, j) => A.TRAITS[j] + v).join(" ")}</option>`).join("");
+    return `<div class="slot"><span class="swatch" style="--c: var(${color})"></span><b>${p.name}</b><select data-slot="${k}">${opts}</select></div>`;
+  }).join("");
+  const ready = S.slots.every(s => s.owner === "console" || S.players[s.owner].shelf.length);
+  $("go").disabled = !ready || S.running;
+  renderEstimate();
+}
+$("slots").addEventListener("change", e => { const sel = e.target.closest("[data-slot]"); if (sel) S.slots[+sel.dataset.slot].pick = +sel.value; });
+
+function rateFor(speed) { return RATE[speed][S.slots.length > 2 ? 1 : 0]; }
+function renderEstimate() {
+  const len = +$("length").value, mins = r => (len / r / 60).toFixed(1);
+  $("estimate").textContent = `On the console a match of ${len} generations would take about ${mins(rateFor("watch"))} minutes watching, or ${mins(rateFor("lapse"))} in time lapse.`;
+}
+$("length").onchange = renderEstimate;
+
+$("go").onclick = () => {
+  const strains = S.slots.map(s => {
+    if (s.owner === "console") return (S.consoleStrain = A.wild(rnd));
+    return S.players[s.owner].shelf[s.pick];
+  });
+  const tools = $("tools").value === "on" && S.slots.length === 2;
+  S.arena = A.createArena(strains.map(s => ({ kind: s.kind, t: s.t.slice(), gen: s.gen })), (rnd() * 2 ** 31) | 0, { tools });
+  // Who plays each strain's tools: a person's keys, or the console. In the one player games the console plays the second.
+  S.ctl = S.slots.map((s, k) => !tools ? null
+    : s.owner === "console" || (S.mode === "solo" && k === 1) ? { ai: true }
+    : { ai: false, x: A.W / 2, y: k ? A.H - 15 : 14, tool: 0, holding: false, keys: k === 0 ? "p1" : "p2" });
+  if (tools && $("speed").value === "lapse") $("speed").value = "watch";
+  buildStrips();
+  S.length = +$("length").value; S.running = true; S.over = null; S.acc = 0; S.last = performance.now();
+  $("pause").disabled = false; $("pause").textContent = "Pause";
+  $("result").textContent = "";
+  renderSlots(); draw();
+};
+$("pause").onclick = () => {
+  if (!S.arena || S.over) return;
+  S.running = !S.running; S.last = performance.now();
+  $("pause").textContent = S.running ? "Pause" : "Go on";
+};
+
+function slotName(k) {
+  const s = S.slots[k];
+  if (s.owner === "console") return "the console";
+  return S.mode === "solo" ? `${A.encode(S.arena.strains[k])}` : `${S.players[s.owner].name}, ${A.encode(S.arena.strains[k])}`;
+}
+
+function finish(v) {
+  S.over = v; S.running = false; S.matches++;
+  if (S.ctl) S.ctl.forEach(c => { if (c) c.holding = false; });
+  $("pause").disabled = true;
+  const humans = [...new Set(S.slots.filter(s => s.owner !== "console").map(s => s.owner))];
+  humans.forEach(o => { S.players[o].samples++; });
+  if (v.winner < 0) { S.draws++; $("result").textContent = `A draw: ${v.why}, at generation ${S.arena.step}.`; }
+  else {
+    const s = S.slots[v.winner];
+    if (s.owner === "console") S.consoleWins++; else if (S.mode !== "solo") S.players[s.owner].wins++;
+    $("result").textContent = `${COLOR_NAMES[v.winner]} wins, ${slotName(v.winner)}: ${v.why}, at generation ${S.arena.step}.`;
+  }
+  $("result").textContent += ` Each player earns a wild sample.`;
+  renderSlots(); renderScore();
+}
+function renderScore() {
+  const rows = [];
+  if (S.mode === "solo") rows.push(["Matches", S.matches], ["Draws", S.draws]);
+  else {
+    S.players.slice(0, PLAYERS_BY_MODE[S.mode]).forEach(p => rows.push([p.name, p.wins]));
+    if (S.mode === "console") rows.push(["The console", S.consoleWins]);
+    rows.push(["Draws", S.draws]);
+  }
+  $("score").innerHTML = `<table><tr><th>Wins</th><th></th></tr>${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("")}</table>`;
+}
+
+// ---- drawing
+
+function fit(canvas) {
+  const r = canvas.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  const w = Math.round(r.width * d), h = Math.round(r.height * d);
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  const c = canvas.getContext("2d"); c.setTransform(d, 0, 0, d, 0, 0);
+  return { c, w: r.width, h: r.height };
+}
+function drawJar() {
+  const { c, w, h } = fit($("jar"));
+  c.fillStyle = css("--jar"); c.fillRect(0, 0, w, h);
+  if (!S.arena) {
+    c.fillStyle = css("--muted"); c.font = "13px system-ui, sans-serif"; c.textAlign = "center";
+    c.fillText("The jar is empty", w / 2, h / 2);
+    return;
+  }
+  const u = w / A.W, g = S.arena.g, cols = [1, 2, 3, 4].map(k => css(`--c${k}`)), jar = css("--jar");
+  if (S.arena.lamps) S.arena.lamps.forEach((top, k) => {
+    c.globalAlpha = 0.2; c.fillStyle = cols[k]; c.fillRect(0, top * u, w, A.LAMP_H * u); c.globalAlpha = 1;
+  });
+  for (let y = 0; y < A.H; y++) for (let x = 0; x < A.W; x++) {
+    const v = g[y * A.W + x]; if (!v) continue;
+    const l = x * u, t = y * u;
+    c.fillStyle = cols[v - 1]; c.fillRect(l, t, u - 0.5, u - 0.5);
+    if (S.arena.strains[v - 1].kind === A.MITE) { c.fillStyle = jar; c.fillRect(l + 1.5, t + 1.5, u - 3.5, u - 3.5); }
+  }
+  // Each person's cursor, the size of what its tool would touch.
+  if (S.ctl && !S.over) S.ctl.forEach((k, slot) => {
+    if (!k || k.ai) return;
+    const tool = TOOL_LIST[k.tool], r = tool === "feed" ? 2 : tool === "cut" ? 1 : 0;
+    c.strokeStyle = cols[slot]; c.lineWidth = 2;
+    if (tool === "shake") c.strokeRect(1, 1, w - 2, h - 2);
+    else if (tool === "lamp") { c.strokeRect(0, k.y * u, w, u); }
+    else c.strokeRect((k.x - r) * u, (k.y - r) * u, (2 * r + 1) * u, (2 * r + 1) * u);
+    c.strokeStyle = "#fff"; c.lineWidth = 1; c.strokeRect(k.x * u + 0.5, k.y * u + 0.5, u - 1, u - 1);
+  });
+}
+function drawChart() {
+  const { c, w, h } = fit($("chart"));
+  c.clearRect(0, 0, w, h);
+  const pad = { l: 34, r: 6, t: 6, b: 18 }, len = S.arena ? Math.max(S.length, S.arena.step) : +$("length").value;
+  const hist = S.arena ? S.arena.history : [];
+  let top = 100; for (const row of hist) for (const v of row) top = Math.max(top, v);
+  top = Math.ceil(top / 250) * 250;
+  const X = s => pad.l + (w - pad.l - pad.r) * s / len, Y = v => pad.t + (h - pad.t - pad.b) * (1 - v / top);
+  c.strokeStyle = css("--line"); c.fillStyle = css("--muted"); c.lineWidth = 1; c.font = "11px system-ui, sans-serif";
+  c.beginPath(); c.moveTo(pad.l, pad.t); c.lineTo(pad.l, h - pad.b); c.lineTo(w - pad.r, h - pad.b); c.stroke();
+  c.textAlign = "right"; c.fillText(String(top), pad.l - 4, pad.t + 9); c.fillText("0", pad.l - 4, h - pad.b);
+  c.textAlign = "left"; c.fillText("cells", pad.l + 4, pad.t + 9);
+  c.textAlign = "right"; c.fillText(`generation ${len}`, w - pad.r, h - 4);
+  if (!hist.length) return;
+  for (let k = 0; k < S.arena.n; k++) {
+    c.strokeStyle = css(`--c${k + 1}`); c.lineWidth = 2; c.beginPath();
+    hist.forEach((row, s) => s ? c.lineTo(X(s), Y(row[k])) : c.moveTo(X(s), Y(row[k])));
+    c.stroke();
+  }
+}
+function draw() {
+  drawJar(); drawChart();
+  if (S.arena) {
+    const now = S.arena.history[S.arena.history.length - 1];
+    $("gen").textContent = `Generation ${S.arena.step} of ${S.length}. ` + now.map((v, k) => `${COLOR_NAMES[k]} ${v}`).join(", ") + ".";
+  } else $("gen").textContent = "";
+  updateStrips();
+}
+
+function frame(t) {
+  if (S.running && S.arena) {
+    S.acc += Math.min(0.25, (t - S.last) / 1000) * rateFor($("speed").value);
+    S.last = t;
+    let steps = 0;
+    while (S.acc >= 1 && steps < 8) {
+      if (S.ctl) S.ctl.forEach((k, slot) => { if (k && k.ai) A.consolePlay(S.arena, slot, S.length); });
+      A.step(S.arena); S.acc--; steps++;
+      const v = A.verdict(S.arena, S.length);
+      if (v.over) { finish(v); break; }
+    }
+    if (steps) draw();
+    if (S.running && S.ctl && t - (S.lastMove || 0) > 80) { S.lastMove = t; if (moveHeld()) draw(); }
+  } else S.last = t;
+  const secs = Math.floor((Date.now() - S.started) / 1000);
+  $("clock").textContent = `Session ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")} · ${S.crosses} cross${S.crosses === 1 ? "" : "es"} · ${S.matches} match${S.matches === 1 ? "" : "es"}`;
+  requestAnimationFrame(frame);
+}
+
+// ---- the players' controls
+
+const KEYS = {
+  p1: { up: ["KeyW"], down: ["KeyS"], left: ["KeyA"], right: ["KeyD"], use: ["Space"], tools: ["Digit1", "Digit2", "Digit3", "Digit4"] },
+  p2: { up: ["ArrowUp"], down: ["ArrowDown"], left: ["ArrowLeft"], right: ["ArrowRight"], use: ["Enter", "NumpadEnter"], tools: ["Digit7", "Digit8", "Digit9", "Digit0"] },
+};
+const held = new Set();
+function humans() { return S.ctl ? S.ctl.map((k, slot) => ({ k, slot })).filter(o => o.k && !o.k.ai) : []; }
+// With one person playing, the second set of keys plays for them too.
+function keysFor(k) { return humans().length === 1 ? [KEYS.p1, KEYS.p2] : [KEYS[k.keys]]; }
+function live() { return S.arena && S.running && !S.over && S.ctl; }
+function useNow(slot) {
+  const k = S.ctl[slot], tool = TOOL_LIST[k.tool];
+  if (tool === "lamp") { A.setLamp(S.arena, slot, k.y); k.holding = true; }
+  else A.useTool(S.arena, slot, tool, k.x, k.y);
+  draw();
+}
+function move(k, dx, dy) { k.x = Math.max(0, Math.min(A.W - 1, k.x + dx)); k.y = Math.max(0, Math.min(A.H - 1, k.y + dy)); }
+function moveHeld() {
+  let moved = false;
+  for (const { k, slot } of humans()) for (const set of keysFor(k)) {
+    const d = name => set[name].some(c => held.has(c));
+    const dx = (d("right") ? 1 : 0) - (d("left") ? 1 : 0), dy = (d("down") ? 1 : 0) - (d("up") ? 1 : 0);
+    if (dx || dy) { move(k, dx, dy); moved = true; }
+    if (k.holding && TOOL_LIST[k.tool] === "lamp") A.setLamp(S.arena, slot, k.y);
+  }
+  return moved;
+}
+document.addEventListener("keydown", e => {
+  if (!live() || S.tab !== "arena" || e.target.closest("input, select, textarea")) return;
+  for (const { k, slot } of humans()) for (const set of keysFor(k)) {
+    const all = [...set.up, ...set.down, ...set.left, ...set.right, ...set.use, ...set.tools];
+    if (!all.includes(e.code)) continue;
+    e.preventDefault();
+    if (e.repeat) return;
+    held.add(e.code);
+    const t = set.tools.indexOf(e.code);
+    if (t >= 0) { k.tool = t; k.holding = false; draw(); return; }
+    if (set.use.includes(e.code)) { useNow(slot); return; }
+    moveHeld(); draw();
+    return;
+  }
+});
+document.addEventListener("keyup", e => {
+  held.delete(e.code);
+  for (const { k } of humans()) for (const set of keysFor(k)) if (set.use.includes(e.code)) k.holding = false;
+});
+window.addEventListener("blur", () => { held.clear(); humans().forEach(({ k }) => { k.holding = false; }); });
+// The mouse plays for the first person: point and press to use the tool there; drag a lamp.
+function cellAt(e) {
+  const r = $("jar").getBoundingClientRect();
+  return [Math.floor((e.clientX - r.left) / r.width * A.W), Math.floor((e.clientY - r.top) / r.height * A.H)];
+}
+$("jar").addEventListener("pointerdown", e => {
+  const h = humans()[0]; if (!live() || !h) return;
+  const [x, y] = cellAt(e); h.k.x = Math.max(0, Math.min(A.W - 1, x)); h.k.y = Math.max(0, Math.min(A.H - 1, y));
+  $("jar").setPointerCapture(e.pointerId);
+  useNow(h.slot);
+});
+$("jar").addEventListener("pointermove", e => {
+  const h = humans()[0]; if (!live() || !h || !h.k.holding) return;
+  const [x, y] = cellAt(e); move(h.k, x - h.k.x, y - h.k.y);
+  A.setLamp(S.arena, h.slot, h.k.y); draw();
+});
+$("jar").addEventListener("pointerup", () => { humans().forEach(({ k }) => { k.holding = false; }); });
+
+function buildStrips() {
+  const hs = humans();
+  $("strips").innerHTML = hs.map(({ k, slot }) => {
+    const who = S.slots[slot].owner === "console" ? "The console" : S.players[S.slots[slot].owner].name;
+    return `<div class="strip" style="--c: var(--c${slot + 1})"><b>${who}, ${COLOR_NAMES[slot].toLowerCase()}</b>${TOOL_LIST.map((t, i) =>
+      `<button data-slot="${slot}" data-tool="${i}" aria-pressed="false"></button>`).join("")}</div>`;
+  }).join("");
+  const one = hs.length === 1;
+  $("keys").textContent = !hs.length ? "" : one
+    ? "Move: WASD or arrows. Use: Space or Enter. Tools: 1 to 4. Or press on the jar."
+    : "Player 1: WASD, Space, 1 to 4, or the mouse. Player 2: arrows, Enter, 7 to 0.";
+  updateStrips();
+}
+function updateStrips() {
+  document.querySelectorAll("#strips [data-tool]").forEach(b => {
+    const slot = +b.dataset.slot, i = +b.dataset.tool, k = S.ctl && S.ctl[slot], tool = TOOL_LIST[i];
+    if (!k || !S.arena || !S.arena.charges) return;
+    const n = tool === "lamp" ? "" : ` ${S.arena.charges[slot][tool]}`;
+    const text = TOOL_LABEL[i] + n;
+    if (b.textContent !== text) b.textContent = text;
+    b.setAttribute("aria-pressed", String(k.tool === i));
+  });
+}
+$("strips").addEventListener("click", e => {
+  const b = e.target.closest("[data-tool]"); if (!b || !S.ctl) return;
+  const k = S.ctl[+b.dataset.slot]; k.tool = +b.dataset.tool; k.holding = false; draw();
+});
+
+// ---- tabs and modes
+
+function showTab(tab) {
+  S.tab = tab;
+  document.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
+  for (const t of ["lab", "arena", "how"]) $("tab-" + t).hidden = t !== tab;
+  if (tab === "arena") { renderSlots(); renderScore(); draw(); }
+}
+document.querySelector(".tabs[role=tablist]").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); });
+$("mode").onchange = () => {
+  S.mode = $("mode").value; S.slots = [];
+  $("tools").value = S.mode === "console" || S.mode === "two" ? "on" : "off";
+  $("tools").disabled = S.mode === "four";
+  $("speed").value = $("tools").value === "on" ? "watch" : "lapse";
+  if (S.running) { S.running = false; S.arena = null; $("pause").disabled = true; $("result").textContent = "The match was stopped when the game changed."; }
+  renderLab(); renderSlots(); renderScore(); draw();
+};
+window.addEventListener("resize", () => draw());
+if (window.matchMedia) window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => draw());
+
+$("tSpr").textContent = A.SPREAD.map(frac).join(", ");
+$("tAtk").textContent = `bite less armour, from -4 to +4: ${A.ATTACK.map(frac).join(", ")}`;
+$("tAge").textContent = A.AGE.map(frac).join(", ");
+$("tLampH").textContent = A.LAMP_H;
+$("tFeed").textContent = `${A.TOOLS.feed.start} to start, 1 more every ${A.TOOLS.feed.every} generations, ${A.TOOLS.feed.most} at most`;
+$("tCut").textContent = `${A.TOOLS.cut.start} to start, 1 more every ${A.TOOLS.cut.every} generations, ${A.TOOLS.cut.most} at most`;
+$("tools").onchange = () => { $("speed").value = $("tools").value === "on" ? "watch" : "lapse"; };
+$("speed").value = "watch";
+renderLab(); renderSlots(); renderScore();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

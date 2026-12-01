@@ -6,14 +6,16 @@ Settled choices and open questions. Add to this file as things are decided. Star
 
 | No. | Choice | When | Reason |
 | --- | --- | --- | --- |
-| 1 | Saving through a SaveKey or AtariVox, and a code the player can type in | 2026-11-29 | See the brief, "Keeping the moss" |
+| 1 | Withdrawn by 34. Was: saving through a SaveKey or AtariVox, and a code the player can type in | 2026-11-29 | See the brief, "Keeping the moss" |
 | 2 | A 3E cartridge, no ARM chip | 2026-11-30 | The same rules as the other new games |
 | 3 | The jar is 48 cells across and 64 down, drawn every frame, with no flicker | 2026-11-30 | Chosen from three pictures |
 | 4 | The glass, the light and the moss in colours of their own | 2026-11-30 | Comes with the solid picture |
 | 5 | Cells are born only in light. A cell in the dark fades | 2026-11-30 | The recommendation, taken |
 | 6 | Spores leave through the mouth only, and the lid can close it | 2026-11-30 | The same |
 | 7 | Health is how many cells changed in a generation | 2026-11-30 | The same |
-| 24 | The game is called Agar | 2026-11-30 | Michael's choice from a list. Moss in a jar described one culture; the game had become an experiment with several. Agar is the jelly lab cultures grow on. Agar.io, a well-known web game, has a similar name. The repository was renamed to `agar` the same day. The local folder is still `moss-jar` |
+| 24 | The game is called Agar | 2026-11-30 | Michael's choice from a list. Moss in a jar described one culture; the game had become an experiment with several. Agar is the jelly lab cultures grow on. Agar.io, a well-known web game, has a similar name. The repository and the local folder were renamed to `agar`. Confirmed on 2026-12-01 |
+| 34 | Agar is a bench of experiments, not a pet. An experiment is simple, fun, and over in 15 to 20 minutes. No SaveKey. A strain can be written down as a code of five characters and typed in again | 2026-12-01 | Michael: the pet idea has been done often, and keeping a pet between sessions does not suit a console that forgets everything when switched off. The first version of this decision said no codes either. Michael changed it the same day: a code makes a bred strain worth keeping and giving away. This settles open item I's aging and dying, and makes D and H moot |
+| 35 | Breed and battle. Every strain starts as a wild sample in the lab, and there are no ready-made ones. A cross takes each trait from one parent or the other at random, and each trait may then mutate. Strains fight on their own in an arena. Four ways to play: one player breeding both strains, one against the console with a strain of random traits, two players, and four | 2026-12-01 | Michael: like Robot Wars. Watching a match matters when the strain in it is yours. It differs from B3/S23's Red v Blue, where the players place the cells. Replaces stages M6 to M8 as planned on 2026-11-30 |
 
 ## Made while building
 
@@ -45,6 +47,15 @@ These were made on 2026-11-30 to get a cartridge working. None has been put to M
 | 31 | A new jar begins with the pour, about 140 frames with the controls off: a stream, the agar rising, and the culture sown as it sets | Michael asked for a small scene. The stream and the agar are cells in the agar's colour, so they stay inside the glass |
 | 32 | Time lapse is the jar room with a second kernel, room 2, that runs the engine instead of drawing. The jar switches between rooms 1 and 2 itself. No tools in time lapse; fire held looks | The jar's kernel has 3 cycles to spare on its first line, too few to choose between two kernels. The kit picks the kernel by room, at no cost to the jar's timing |
 | 33 | A run is for ever, 250, 500 or 1,000 generations. At the end the jar stops and the tools are off until RESET or SELECT. The count shows in time lapse and at the end | A length makes an experiment of it. The strip of tools needs the line while watching |
+| 36 | A strain is a kind, cell or mite, and four traits of 1 to 5 that always add up to 12: spread, bite, armour and life. Cells grow into empty space and kill what they beat. Mites grow only by eating, and what they beat becomes a mite. The tables are in `sims/arena_model.js` | Chosen from eight sets of tables, each played with all 170 strains against random others. With these, no trait level is worth much more than another, cells and mites win about as often, and the best strains win about 4 matches in 5, each beaten by 20 to 35 others. With gentler ageing, life was worth nothing, since a strain regrew its own dead |
+| 37 | A code is 17 bits of strain, then a CRC-8 of them, as five characters from the same 32 as the spore codes. Every code with one character changed is refused, and about 1 random string in 12,000 passes | Bits for the kind, the traits and how many times it was bred. The check is worked in the order the code is written, so a mistyped character is always caught. The first try did not, and 0.6% of mistypes got through |
+| 39 | The cartridge's arena is for one or two players, not four. The browser prototype keeps four for now | 2026-12-01 | Michael. The jar draws one colour a line and two kinds already share it (decision 25), so four strains on screen had no answer. Was open item O |
+| 41 | In a match each player has a cursor, a lamp and three tools: FEED, CUT and SHAKE. No lid and no tipping in the arena. The console plays its strain with the same tools | 2026-12-01 | Michael agreed to the set. The lid has nothing to keep in or out in the arena. Tipping out the top rows hurts both sides alike, so it is not a choice. Was open item P |
+| 40 | Life moss and moss and mites stay on the shelf as experiments of their own, beside breed and battle | 2026-12-01 | Michael. Was open item Q |
+| 42 | A lamp lights a band of 20 rows, and in it its strain spreads two levels faster. It does not stop the strain growing in the dark | First built so a strain could only grow in its own light, as the moss does. Then the best play was to leave the lamp over home and never fight: the console's lamp, sent to the front, lost 48 of 60 matches to a lamp left alone. With the boost, a lamp sent to the front wins 50 of 60 |
+| 43 | With tools, two strains start top and bottom, and the lamps start over their homes | The lamp is a band of rows, so the front has to run across the jar for the lamps to pull against each other |
+| 44 | FEED: 3 charges, 1 more every 50 generations, 5 at most. Half the empty cells in a 5 by 5 square near the strain become it. CUT: 2 charges, 1 more every 100, 3 at most, clears a 3 by 3 square. SHAKE: 1 a match, each band of 8 columns slides 0 to 3 rows up or down | Tools should count for less than the strain, or breeding stops mattering. Measured with the console playing: between equal strains, lamp and tools beat lamp alone 38 of 60. A strain that won 4 of 4 without tools still won 61 of 72 with both sides playing, and 57 of 72 when only the weaker side played. A band of 8 columns is a byte on the console, so a shake is a copy of bytes |
+| 38 | In the prototype: 4 wild samples each to start and 1 more after every match, a shelf of 6 tubes, 3 offspring a cross, mutation at 1 in 16, 8 or 4, and the kind flipping at half that. The arena is 48 by 60 cells, all in light, each strain starting in its own half or quarter, 15% full. A match ends when one strain is left, or at its length with the most cells winning | First guesses, to be tuned by playing. Wild samples are limited, or sampling until a good one turns up would replace breeding |
 | 25 | Two kinds share one colour: the first kind fills both lines of a cell, the second only the lower line | The kernel has no time to change colour between lines. Flicker would shimmer on a television. Stripes in two colours need the kernel rewritten, and may not fit. Both are drawn in `img/two-kinds.png` |
 
 ## Two bugs found in the first rule book
@@ -80,6 +91,16 @@ These were made on 2026-11-30 to get a cartridge working. None has been put to M
 **N. The shelf's look.** The bottles are drawn in the glass's colour, contents and all, since the sprites have one colour a frame. Whether the cultures read as different on a television is not known. The fixed slice is full, which limits what more the picture can do.
 
 **L. Is half a cell high enough?** Decision 25 is readable in the emulator. Whether a dash of one line shows on a real television is not known.
+
+**V. Mites gain from the tools.** All 170 strains against random others, top and bottom: without tools cells and mites win about as often, 353 to 355. With the console playing tools for both sides, mites win 428 to cells' 282. The lamp does not make spread too strong: the best spread level with tools is still the lowest. Tuning waits until people have played, since the console's play may be the cause.
+
+**S. Two cursors on the cartridge.** The cursor is the ball now. A second one might be a missile, which takes its colour from a sprite that is drawing cells. Not checked against the kernel's timing.
+
+**T. Tools want watching speed.** A match of 300 generations is about 4 minutes watching, against 1.6 in time lapse, and the cartridge has no tools in time lapse. Whether to keep time lapse for the arena, or shorten matches, is for playing to say.
+
+**U. The console's play is simple.** It follows the front with its lamp, cuts where most of the enemy is, feeds where most would fill, and shakes when well behind after a third of the match. A person may beat it easily.
+
+**R. Balance under breeding.** The tables were balanced with random strains. Players who breed will find the strongest ones, which win about 4 in 5. Whether that leaves enough to discover is a question for playing.
 
 **J. Is a jar the right thing?** Michael asked on 2026-11-30 whether a petri dish or something else would feel more like experimenting.
 

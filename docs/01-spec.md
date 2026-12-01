@@ -12,12 +12,12 @@ Written 2026-11-30, with the first three stages built. Brought up to date 2026-1
 | M3 | Two kinds on screen: a second plane of cells. A row's first line shows the first kind, its second line both, so the second kind is half a cell high | Built and checked on the test card (decision 25) |
 | M4 | Moss and mites on the cartridge: `sims/mites_model.py` is the rule, `src/rooms/mites.inc` the engine, with every tool | Built and checked. About 1.3 generations a second left alone, against Life's 4 |
 | M5 | The shelf: choose a culture off a shelf and pour it into the jar, a short scene, then watch. Experiment settings: length and time lapse | Built and checked. Half the rows is not built: open item M |
-| M6 | Red against blue, on M4's engine | |
-| M7 | Rock, paper, scissors: three kinds on screen, and a count to three for the spirals | |
-| M8 | Mad science: build a creature, release it, the challenges, retuned for shorter runs | |
+| M6 | Breed and battle in the browser: `sims/arena.html`, with its rules in `sims/arena_model.js`. Lamps and tools added the same day | Built and checked, 2026-12-01. Not played yet |
+| M7 | The arena on the cartridge, two strains, on M4's engine, with the lamps and the tools (decisions 41 to 44) | |
+| M8 | The lab on the cartridge: wild samples, the shelf, crossing, codes | |
 | M9 | Sound, a title, the manual | The landing page and the browser player were built early, on 2026-12-01, with version 0.5 |
 
-Michael agreed this order on 2026-11-30: a bench of cultures, then mad science. The moss jar's own extras, kinds of Life and spore codes, wait. `sims/lab.html` is where each culture's rules are tried first.
+On 2026-12-01 Michael chose breed and battle (`decisions.md`, 34 and 35), which replaced red against blue, rock, paper, scissors and the creature challenges as stages. Before that, Michael agreed this order on 2026-11-30: a bench of cultures, then mad science. The moss jar's own extras, kinds of Life and spore codes, wait. `sims/lab.html` is where each culture's rules are tried first.
 
 ## The cartridge
 

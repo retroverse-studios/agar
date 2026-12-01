@@ -2,7 +2,9 @@
 
 A pet for the Atari 2600 that is a living pattern, not a cartoon animal. A jar stands on the screen. In it grows a moss that follows rules like Conway's Game of Life. The player gives it light and water, trims it, and tries to keep it lively without letting it choke or die.
 
-**The name, 2026-11-30.** Michael renamed the game Agar, the jelly lab cultures grow on, as it turned from a pet towards a mad scientist's bench of several cultures (`docs/decisions.md`, 24). This brief was written as Moss in a jar and still describes that first culture. The GitHub repository is `retroverse-studios/agar`. The folder here is still called `moss-jar`.
+**The name, 2026-11-30.** Michael renamed the game Agar, the jelly lab cultures grow on, as it turned from a pet towards a mad scientist's bench of several cultures (`docs/decisions.md`, 24). This brief was written as Moss in a jar and still describes that first culture. The GitHub repository and the folder here are both called `agar`.
+
+**The direction, 2026-12-01.** Agar is a bench of experiments, not a pet (`docs/decisions.md`, 34). An experiment is simple, fun and over in 15 to 20 minutes. The game is breed and battle (decision 35): breed a strain from wild samples in the lab, then pit it against others in an arena. A strain can be written down as a five character code. What follows about keeping a moss alive over days, aging and the SaveKey is the first idea and no longer the plan.
 
 **Status, 2026-11-30:** a cartridge in which LIFE moss grows, with the strip of tools: water, trim, light, warmth and the lid. No other kinds or codes on it yet. The Python version in `sims/` has all of those and is not balanced yet: see "What the Python version found". `docs/01-spec.md` says how the cartridge works and what comes next, and `docs/decisions.md` what is settled and what is open. Both are in the shape `../cartographer` uses.
 
