@@ -65,7 +65,29 @@ section p + p{margin-top:.8rem}
 .pitch-grid p{max-width:none;margin:0}
 .pitch-grid b{color:var(--cell);font-weight:normal;display:block;font-size:1.5rem;margin-bottom:.3rem}
 
-.player{width:100%;height:min(82vh,780px);border:1px solid var(--line);background:#000;display:block}
+.player{border:1px solid var(--line);background:var(--panel);padding:1rem;display:grid;grid-template-columns:minmax(0,1fr) 19rem;gap:1.25rem}
+.screen{position:relative;background:#000;aspect-ratio:4/3;outline:none;border-radius:6px;overflow:hidden;
+  box-shadow:inset 0 0 60px rgba(0,0,0,.9),0 0 0 6px #050509,0 0 0 7px var(--line)}
+.screen:focus-visible{box-shadow:0 0 0 6px #050509,0 0 0 8px var(--cell)}
+.screen canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none}
+.cover{position:absolute;inset:0;display:grid;place-items:center;align-content:center;gap:1rem;text-align:center;padding:1rem;background:rgba(0,0,0,.4)}
+.cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:-1;image-rendering:pixelated;opacity:.5}
+.cover[hidden]{display:none}
+.cover .status{color:var(--body);text-shadow:0 1px 6px #000;font-size:1.15rem}
+.cover .btn{background:rgba(8,8,14,.85);cursor:pointer}
+.side h3{font-family:'Press Start 2P',monospace;font-size:.65rem;color:var(--agar);margin:1.3rem 0 .5rem;font-weight:normal}
+.side h3:first-child{margin-top:0}
+.controls{width:100%;border-collapse:collapse;margin:0;font-size:1.15rem;line-height:1.25;table-layout:fixed}
+.controls td{padding:.3rem 0;border-bottom:1px solid var(--line);vertical-align:top;color:var(--dim)}
+.controls td:first-child{color:var(--body);width:6.2rem;padding-right:.75rem}
+kbd{font-family:'VT323',monospace;font-size:1.05rem;border:1px solid var(--line);border-bottom-width:2px;padding:0 .3rem;border-radius:3px;background:var(--bg);color:var(--body)}
+.console{margin-top:1.1rem;display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;align-items:center}
+.console .keys{margin:0;flex:1 1 20rem}
+.switches{display:flex;flex-wrap:wrap;gap:.5rem}
+.switches button{background:var(--bg);color:var(--body);border:1px solid var(--line);padding:.45rem .8rem;font-family:'Press Start 2P',monospace;font-size:.6rem;letter-spacing:.06em;cursor:pointer}
+.switches button:hover:not([disabled]){border-color:var(--cell);color:var(--cell)}
+.switches button[disabled]{opacity:.45;cursor:default}
+.keys{color:var(--dim);font-size:1.1rem;line-height:1.35;margin-top:.6rem}
 .player-note{color:var(--dim);font-size:1.15rem;margin-top:.7rem}
 
 .games{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1.1rem}
@@ -117,7 +139,7 @@ td.n{color:var(--cell)}
 
 @media (max-width:820px){
   .hero-grid{grid-template-columns:1fr}
-  .pitch-grid,.thanks{grid-template-columns:1fr}
+  .pitch-grid,.thanks,.player{grid-template-columns:1fr}
   .tv{max-width:28rem;margin:0 auto;transform:none}
   h1{font-size:1.9rem}
   .nav-links a{margin-left:.9rem}
@@ -198,13 +220,50 @@ td.n{color:var(--cell)}
 <section id="play">
   <div class="container">
     <h2>Play it right here</h2>
-    <iframe class="player" src="play/" title="Agar in an Atari 2600 emulator" allow="fullscreen; gamepad"></iframe>
-    <p class="player-note">
-      Press POWER ON, then click the picture. On the shelf, the arrows pick up a bottle and Space pours it; down goes to the settings.
-      In the jar, the arrows move the cursor and Space uses the tool in hand. Go down past the floor of the jar to change tools.
-      Shift+Enter is RESET, a new jar of the same culture. Shift+Space is SELECT, back to the shelf. The emulator is
-      <a href="https://github.com/6502ts/6502.ts">Stellerator</a>, by Christian Speckner.
-    </p>
+    <div class="player">
+      <div>
+      <div class="screen" id="screen" tabindex="0" aria-label="The game screen. Click it, then use the arrow keys and Space.">
+        <canvas id="tv"></canvas>
+        <div class="cover" id="cover">
+          <img src="docs/img/shelf.png" width="640" height="424" alt="">
+          <button class="btn" id="power" type="button">&#9654; POWER ON</button>
+          <span class="status" id="status">The cartridge runs in a 2600 emulator in your browser.</span>
+        </div>
+      </div>
+      <div class="console">
+        <div class="switches" role="group" aria-label="Console switches">
+          <button id="select" type="button" disabled>SELECT</button>
+          <button id="reset" type="button" disabled>RESET</button>
+          <button id="full" type="button" disabled>FULL SCREEN</button>
+        </div>
+        <p class="keys">SELECT goes back to the shelf, and RESET pours a new jar of the same culture. On the keyboard they are <kbd>Shift</kbd>+<kbd>Space</kbd> and <kbd>Shift</kbd>+<kbd>Enter</kbd>. A gamepad works too.</p>
+      </div>
+      </div>
+      <div class="side">
+        <h3>On the shelf</h3>
+        <table class="controls">
+          <tr><td><kbd>&larr;</kbd> <kbd>&rarr;</kbd></td><td>Pick up another bottle</td></tr>
+          <tr><td><kbd>Space</kbd></td><td>Pour it into a jar</td></tr>
+          <tr><td><kbd>&darr;</kbd></td><td>The settings: <kbd>&larr;</kbd> <kbd>&rarr;</kbd> choose, <kbd>Space</kbd> changes, <kbd>&uarr;</kbd> goes back</td></tr>
+        </table>
+        <h3>In the jar</h3>
+        <table class="controls">
+          <tr><td>Arrows</td><td>Move the cursor</td></tr>
+          <tr><td><kbd>Space</kbd></td><td>Use the tool in hand</td></tr>
+          <tr><td><kbd>&darr;</kbd> past the floor</td><td>The tools: <kbd>&larr;</kbd> <kbd>&rarr;</kbd> choose, <kbd>&uarr;</kbd> goes back</td></tr>
+          <tr><td>Hold <kbd>Space</kbd></td><td>In time lapse, look at the jar</td></tr>
+        </table>
+        <h3>Tools</h3>
+        <table class="controls">
+          <tr><td>H2O</td><td>A drop of water. The can holds 4</td></tr>
+          <tr><td>CUT</td><td>Trim a small square</td></tr>
+          <tr><td>SUN</td><td>Bring the light to the cursor</td></tr>
+          <tr><td>HOT</td><td>One step warmer, and round</td></tr>
+          <tr><td>LID</td><td>On, or off</td></tr>
+        </table>
+      </div>
+    </div>
+    <p class="player-note">The emulator is <a href="https://github.com/6502ts/6502.ts">Stellerator</a>, by Christian Speckner. There is also <a href="play/">a page with only the player</a>.</p>
   </div>
 </section>
 
@@ -373,6 +432,81 @@ td.n{color:var(--cell)}
   </div>
 </footer>
 
+<script src="play/stellerator-embedded.js"></script>
+<script>
+(function () {
+  'use strict';
+  // The player: Stellerator, taking its keys only while the screen has focus.
+  var screen = document.getElementById('screen'), canvas = document.getElementById('tv');
+  var cover = document.getElementById('cover'), power = document.getElementById('power');
+  var status = document.getElementById('status');
+  var reset = document.getElementById('reset'), select = document.getElementById('select'), full = document.getElementById('full');
+  var st = null, panel = null;
+  if (!window.$6502) {                                 // the emulator's script did not arrive
+    power.disabled = true;
+    status.textContent = 'The player did not load. Reload the page to try again.';
+    return;
+  }
+
+  power.addEventListener('click', async function () {
+    power.disabled = true;
+    status.textContent = 'Loading...';
+    try {
+      var S = $6502.Stellerator;
+      var response = await fetch('downloads/agar-v0.5.bin');
+      if (!response.ok) throw new Error('the ROM did not load: ' + response.status);
+      var rom = new Uint8Array(await response.arrayBuffer());
+      st = new S(canvas, 'play/worker/stellerator.js', {
+        gamma: 1,
+        scalingMode: S.ScalingMode.qis,
+        tvEmulation: S.TvEmulation.composite,
+        phosphorLevel: 0.5,                            // the words under the jar take turns, a frame each
+        scanlineLevel: 0.2,
+        keyboardTarget: screen,
+        pauseViaKeyboard: false,
+        resetViaKeyboard: false
+      });
+      await st.run(rom, S.TvMode.ntsc, { cartridgeType: 'bankswitch_3E' });
+      panel = st.getControlPanel();
+      cover.hidden = true;
+      [reset, select, full].forEach(function (b) { b.disabled = false; });
+      screen.focus();
+      window.addEventListener('resize', function () { st.isFullscreen() || st.resize(); });
+    } catch (e) {
+      st = null;
+      power.disabled = false;
+      status.textContent = 'The emulator could not start: ' + e.message;
+    }
+  });
+
+  // RESET and SELECT are held while the button is down, as on the console,
+  // and for a tenth of a second at least, so a quick click is not missed.
+  function hold(button, which) {
+    var since = 0, isDown = false;
+    function down(e) { e.preventDefault(); if (panel && !isDown) { isDown = true; since = Date.now(); which().toggle(true); } }
+    function up() {
+      if (!isDown) return;
+      isDown = false;
+      setTimeout(function () { which().toggle(false); }, Math.max(0, 100 - (Date.now() - since)));
+      screen.focus();
+    }
+    button.addEventListener('pointerdown', down);
+    button.addEventListener('pointerup', up);
+    button.addEventListener('pointerleave', up);
+    button.addEventListener('keydown', function (e) { if (e.key === ' ' || e.key === 'Enter') down(e); });
+    button.addEventListener('keyup', function (e) { if (e.key === ' ' || e.key === 'Enter') up(); });
+  }
+  hold(reset, function () { return panel.reset(); });
+  hold(select, function () { return panel.select(); });
+  full.addEventListener('click', function () { st && st.toggleFullscreen(); });
+
+  // Keep the arrow keys and Space for the game while the screen has focus.
+  screen.addEventListener('keydown', function (e) {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].indexOf(e.key) >= 0) e.preventDefault();
+  });
+  screen.addEventListener('click', function () { screen.focus(); });
+})();
+</script>
 <script>
 (function () {
   'use strict';
