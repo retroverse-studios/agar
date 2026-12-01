@@ -14,6 +14,7 @@ import random
 
 import jarcart as jc
 import make_font
+import make_tables
 import moss_model as mm
 from labtest import Lab, report
 
@@ -21,12 +22,36 @@ GRP0, GRP1, ENABL, COLUBK, PF2 = 0x1B, 0x1C, 0x1F, 0x09, 0x0F
 PLANE2 = 0x240
 
 
-def ready(lab):
-    for n in range(120):
-        lab.frame()
-        if lab.z("jbank") in (1, 2):        # 0 before the room starts, $80 while making
-            return n
-    raise SystemExit("the jar was never made")
+def ready(lab, culture=0):
+    """Run to a jar ready to play, past the pour. From the shelf, choosing
+    bottle `culture`, if the cartridge has a shelf and is on it; after RESET,
+    the jar beginning again. -> frames it took."""
+    n = 0
+    jar = lab.sym.get("ROOM_JAR", 0)
+
+    def until(cond, what, limit=600):
+        nonlocal n
+        for _ in range(limit):
+            if cond():
+                return
+            lab.frame()
+            n += 1
+        raise SystemExit(what)
+
+    def made():                             # jbank: 0 before the room starts, $80 while making
+        return not lab.z("clearing") and lab.z("jbank") in (1, 2)
+
+    if jar and lab.z("room") == jar:        # RESET: wait for the jar to begin again
+        until(lambda: lab.z("clearing") or not made() or lab.z("pour"), "the jar never began again", 30)
+    elif jar:
+        until(lambda: lab.z("room") == 0 and made(), "the shelf was never made")
+        for stick, fire in [("R", False)] * culture + [("", True)]:
+            for k in range(6):
+                lab.frame(stick if k < 3 else "", fire and k < 3)
+                n += 1
+        until(lambda: lab.z("room") == jar, "fire on the shelf never started a jar")
+    until(lambda: lab.z("room") == jar and made() and not lab.z("pour"), "the jar was never made")
+    return n
 
 
 def picture(lab, bank):
@@ -241,6 +266,129 @@ def control_checks(results, ok, frames=24000):
     lab.finish(results)
 
 
+def shelf_checks(results, ok):
+    """The shelf: its picture, choosing a bottle, the settings, and the pour."""
+    lab = Lab(os.path.join(jc.BUILD, "agar.bin"), os.path.join(jc.BUILD, "agar.sym"))
+    sym = lab.sym
+    for n in range(60):
+        lab.frame()
+        if lab.z("room") == 0 and not lab.z("clearing") and lab.z("jbank") in (1, 2):
+            break
+    ok(n < 40, f"the console starts on the shelf, drawn {n + 1} frames in")
+    lab.frames(10)
+
+    def drawn(pick):
+        one, two = make_tables.shelf_rows(pick)
+        bk = make_tables.shelf_bk(sym["WALL_COL"], sym["PLANK_COL"])
+        return all(picture(lab, bank)[0] == one and picture(lab, bank)[4] == two
+                   and picture(lab, bank)[1] == bk for bank in (1, 2))
+
+    words = [read_line(lab, row) for row in (64, 72)]
+    ok(drawn(0) and lab.z("lab") == 0, "the first bottle is in hand, in both banks and both planes, and the settings are plain")
+    ok(words == ["       LIFE MOSS        ", " FOREVER     WATCH      "], f"the words: {words}")
+    lab.press("R")
+    lab.frames(10)
+    words = [read_line(lab, row) for row in (64, 72)]
+    ok(drawn(1) and words[0] == "     MOSS AND MITES     ", f"right lifts the second bottle: {words[0]}")
+    lab.press("R")
+    lab.frames(10)
+    ok(drawn(1), "and no further")
+
+    seen = []
+    lab.press("D")
+    for k in range(5):
+        lab.press(fire=True)
+        lab.frames(6)
+        seen.append((lab.z("lab") & 3, read_line(lab, 72)))
+    lab.press("R")
+    lab.press(fire=True)
+    lab.frames(6)
+    line = read_line(lab, 72)
+    ok([s[0] for s in seen] == [1, 2, 3, 0, 1] and [s[1][:12] for s in seen]
+       == [">250 GENS   ", ">500 GENS   ", ">1000 GENS  ", ">FOREVER    ", ">250 GENS   "],
+       f"down, then fire: the length, round: {[s[1][:12] for s in seen]}")
+    ok(lab.z("lab") == 0x81 and line == " 250 GENS   >TIME LAPSE ", f"right, then fire: time lapse: {line}")
+    lab.press("U")
+    lab.frames(6)
+    ok(read_line(lab, 72) == " 250 GENS    TIME LAPSE ", "up takes the mark away")
+
+    lab.press(fire=True)
+    for n in range(300):
+        lab.frame()
+        if lab.z("room") == 1 and lab.z("jbank") in (1, 2) and not lab.z("clearing"):
+            break
+    pour = []
+    while lab.z("pour"):
+        pour.append((lab.z("pour"), lab.z("ey")))
+        lab.frame()
+        if len(pour) > 400:
+            break
+    stages = sorted(set(p for p, _ in pour))
+    ok(stages == [1, 2, 3, 4] and 100 < len(pour) < 200,
+       f"fire pours the bottle into a jar: the stream, the agar, the stream stopping, the agar setting, {len(pour)} frames")
+    ok(lab.z("culture") == 1 and lab.z("estage") == sym["M_SEED"] and lab.z("lab") == 0x81,
+       "a jar of moss and mites, which its engine then sows, with the settings kept")
+    lab.press(select=True)
+    for n in range(60):
+        lab.frame()
+        if lab.z("room") == 0 and not lab.z("clearing") and lab.z("jbank") in (1, 2):
+            break
+    lab.frames(10)
+    ok(drawn(1) and lab.z("lab") == 0x81, "SELECT goes back to the shelf, the same bottle in hand and the settings kept")
+    lab.finish(results)
+
+
+def lapse_checks(results, ok):
+    """Time lapse and a length, chosen on the shelf: the count, the end, a look."""
+    lab = Lab(os.path.join(jc.BUILD, "agar.bin"), os.path.join(jc.BUILD, "agar.sym"))
+    m, sym = lab.m, lab.sym
+    shown = [0]
+    step = m.step
+
+    def watched():
+        if m.pc == sym["EShown"] and m.e3bank is None and m.e3slice == sym["SL_ENGINE"]:
+            shown[0] += 1
+        step()
+    m.step = watched
+    lab.frames(20)
+    lab.press("D")
+    lab.press(fire=True)                    # 250 generations
+    lab.press("R")
+    lab.press(fire=True)                    # time lapse
+    lab.press("U")
+    ready(lab)
+    ok(lab.z("room") == 1 and read_line(lab, 72) == "LAPSING 0000 GENS       ",
+       f"a jar in time lapse begins with the count: {read_line(lab, 72)}")
+    rooms, frames = set(), 0
+    while not lab.z("lab") & sym["LAB_DONE"] and frames < 3000:
+        lab.frame()
+        rooms.add(lab.z("room"))
+        frames += 1
+    count = int(f"{lab.z('egenh'):02x}{lab.z('egen'):02x}")
+    ok(rooms == {sym["ROOM_LAPSE"]} and shown[0] == count == 250,
+       f"time lapse's kernel works the jar: 250 generations in {frames} frames, "
+       f"{60 * 250 / frames:.1f} a second, and the count is the engine's")
+    lab.frames(10)
+    still = (lab.z("jbank"), shown[0], lab.z("curx"), lab.z("tool"), lab.z("drops"))
+    lab.press("R")
+    lab.press("D")
+    lab.press(fire=True)
+    lab.frames(60)
+    ok(lab.z("room") == 1 and (lab.z("jbank"), shown[0], lab.z("curx"), lab.z("tool"), lab.z("drops")) == still
+       and read_line(lab, 72) == "DONE AT 0250 GENS       ",
+       f"at the length the jar stops, on the screen again, and takes no care: {read_line(lab, 72)}")
+    lab.press(reset=True)
+    ready(lab)
+    lab.frames(5)
+    looks = []
+    for k in range(12):
+        lab.frame(fire=k >= 4)
+        looks.append(lab.z("room"))
+    ok(lab.z("lab") == 0x81 and looks[2:4] == [2, 2] and looks[5:] == [1] * 7,
+       f"RESET runs it again with the same settings, and fire held looks at the jar: rooms {looks}")
+    lab.finish(results)
+
+
 def read_line(lab, row):
     """The 24 characters of a line of words, read from the kit's picture."""
     return lab.text(row, make_font.G)
@@ -253,6 +401,8 @@ def checks():
         results.append((bool(cond), text))
 
     card_checks(results, ok)
+    shelf_checks(results, ok)
+    lapse_checks(results, ok)
     lid_checks(results, ok)
     control_checks(results, ok)
     return results

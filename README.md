@@ -4,7 +4,9 @@ Living patterns for the Atari 2600, in the spirit of a mad scientist's bench. Cu
 
 ![The cartridge](docs/img/cartridge-jar.png)
 
-**Status, 2026-11-30:** an early cartridge and a Python version. The cartridge has two cultures: a moss that follows Life's rule and sends out spores, and moss with mites that eat it. The player has water, trimming, the light, warmth and the lid. Other kinds of moss and spore codes are in the Python version only. The cartridge has run in emulators with no window and has not been played in Stella or on a console.
+**Status, 2026-12-01:** an early cartridge and a Python version. The cartridge starts on a shelf of two cultures: a moss that follows Life's rule and sends out spores, and moss with mites that eat it. Choose a bottle and it is poured into a jar. The player has water, trimming, the light, warmth and the lid, and can run an experiment for a set number of generations, or in time lapse. Other kinds of moss and spore codes are in the Python version only. The cartridge has run in emulators with no window and has not been played in Stella or on a console.
+
+![The shelf](docs/img/shelf.png) ![The pour](docs/img/pour.png)
 
 `BRIEF.md` has the design, `docs/01-spec.md` how the cartridge works and what is next, `docs/decisions.md` what is settled and open.
 
@@ -18,13 +20,25 @@ make run        play it in Stella
 make test       every check
 ```
 
+On the shelf:
+
+| Control | What it does | Key in Stella |
+| --- | --- | --- |
+| Left and right | Pick up another bottle | Arrows |
+| Fire or RESET | Pour it into a jar | Space, or F2 (Fn+F2 on a Mac laptop) |
+| Down | To the settings. Left and right choose one, fire changes it, up goes back | Arrows, Space |
+
+The settings are how long the experiment runs (for ever, 250, 500 or 1000 generations) and whether to watch it or run it in time lapse. In time lapse the jar goes dark and the console spends the picture's time on the sums: Life runs about 12 generations a second instead of 4, and moss and mites about 3 instead of 1.2. Hold fire to look. The tools are off in time lapse. When a run reaches its length the jar stops and the line under it says so.
+
+In the jar:
+
 | Control | What it does | Key in Stella |
 | --- | --- | --- |
 | Stick | Move the cursor | Arrows |
 | Fire | Use the tool in hand | Space |
 | Down past the floor | Into the strip of tools. Left and right choose, up goes back | Arrows |
-| RESET | A new jar | F2, with Fn on a Mac laptop |
-| Left difficulty at A, then RESET | A jar of moss and mites, until the shelf is built | F5 for A, F6 for B, in Stella's usual keys |
+| RESET | Pour a new jar of the same culture, with the same settings | F2 |
+| SELECT | Back to the shelf | F1 |
 
 | Tool | What fire does |
 | --- | --- |

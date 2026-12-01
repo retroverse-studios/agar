@@ -1,6 +1,6 @@
 # Spec
 
-Written 2026-11-30, with the first three stages built. The game is called Agar, since 2026-11-30; it was Moss in a jar. `../BRIEF.md` says what the pet is and why. `decisions.md` says what is settled. This file says how the cartridge works and what to build next. Figures marked measured come from the build of that date.
+Written 2026-11-30, with the first three stages built. Brought up to date 2026-12-01, with M5 built. The game is called Agar, since 2026-11-30; it was Moss in a jar. `../BRIEF.md` says what the pet is and why. `decisions.md` says what is settled. This file says how the cartridge works and what to build next. Figures marked measured come from the build of that date.
 
 ## Stages
 
@@ -10,8 +10,8 @@ Written 2026-11-30, with the first three stages built. The game is called Agar, 
 | M1 | LIFE moss grows on the cartridge: births in light, fading in the dark, the lid, spores, mood | Built and checked |
 | M2 | Care: the strip of tools, water, trim, warmth, the lid from the strip | Built and checked. No face for the mood yet, only the word |
 | M3 | Two kinds on screen: a second plane of cells. A row's first line shows the first kind, its second line both, so the second kind is half a cell high | Built and checked on the test card (decision 25) |
-| M4 | Moss and mites on the cartridge: `sims/mites_model.py` is the rule, `src/rooms/mites.inc` the engine, with every tool. For now the left difficulty switch at A gives moss and mites when the jar starts | Built and checked. About 1.3 generations a second left alone, against Life's 4 |
-| M5 | The shelf: choose cultures off a shelf and pour them into the jar, a short scene, then watch. Experiment settings: length, time lapse, half the rows | |
+| M4 | Moss and mites on the cartridge: `sims/mites_model.py` is the rule, `src/rooms/mites.inc` the engine, with every tool | Built and checked. About 1.3 generations a second left alone, against Life's 4 |
+| M5 | The shelf: choose a culture off a shelf and pour it into the jar, a short scene, then watch. Experiment settings: length and time lapse | Built and checked. Half the rows is not built: open item M |
 | M6 | Red against blue, on M4's engine | |
 | M7 | Rock, paper, scissors: three kinds on screen, and a count to three for the spirals | |
 | M8 | Mad science: build a creature, release it, the challenges, retuned for shorter runs | |
@@ -25,15 +25,36 @@ Michael agreed this order on 2026-11-30: a bench of cultures, then mad science. 
 
 | Slice | What | Free, measured |
 | --- | --- | --- |
-| 0 | The jar room: controls, light, cursor, words | 653 bytes |
+| 0 | The jar room: controls, light, cursor, words, the pour, time lapse's kernel | 78 bytes |
 | 1 | The kit's multiply tables, unused by the jar | 0 |
 | 2 | The kit's help pages, none yet | 2K |
 | 3 | The engine | 512 bytes |
 | 4 | The care: water, trimming, the lid | 1K |
-| 5 to 14 | Empty | 2K each |
-| 15 | The kit's fixed slice, with the jar's kernel and RAM routines | 85 bytes |
+| 5 | Moss and mites | A few bytes, inside the gap before its tables |
+| 6 | The test card, in that build only | |
+| 7 | The shelf | 1,004 bytes |
+| 8 to 14 | Empty | 2K each |
+| 15 | The kit's fixed slice, with the jar's kernel and RAM routines | 0 bytes |
 
-Zero page: the room uses all 86 of its bytes. M3 and M4 need more, so something has to move to cartridge RAM first, and the history is the obvious one.
+Zero page: the room uses all 86 of its bytes, `culture` takes one of the stack's (decision 27), and the shelf's settings, the generation count and the pour take the high bytes of the kit's multiply pointers (decision 30). The fixed slice is full. Anything more for it has to free bytes first.
+
+## The shelf and the pour
+
+The console starts on the shelf, room 0, in the kit's menu's place, so SELECT always comes back to it. The shelf draws in the jar's picture with the jar's kernel: the title, a plank, and a bottle for each culture, two bytes of a row wide. The one in hand is lifted three rows. `tools/make_tables.py` draws the bottles and the tests compare the picture with it. The line under the picture names the culture; the second line holds the settings.
+
+Fire pours the bottle into a new jar, room 1. The pour is a scene of about 140 frames, a step a frame, while the controls wait: a stream falls from the mouth to the floor, the agar rises from the floor to row 13, the stream stops, and the agar sets a row at a time from the top. As it sets, the moss jar's spore is sown. Moss and mites' engine sows its jar after. The stream and the agar are cells, drawn in the agar's colour while the pour lasts.
+
+## Time lapse and a length
+
+Time lapse is room 2: the jar room again, with a kernel of its own. The jar moves itself between rooms 1 and 2 each frame, without the kit's room change, so it does not start again. Room 2's kernel leaves the picture black and runs the engine's jobs for the 124 lines the jar would have taken, timed in two spells because the kit's timer macros hold 127 ticks at most. There is no waiting between generations, no tools, and fire held shows the jar.
+
+| Culture | Watching, warmest | Time lapse, measured |
+| --- | --- | --- |
+| Life, the new spore | 4 a second | 11.8 a second |
+| Life, a thick soup | about 2.5 | 7.0 |
+| Moss and mites | 1.2 | 3.2 |
+
+The jar room counts the generations shown, in decimal, after each of the engine's jobs. Each one shown swaps the banks, so the bank on the screen and the count, odd or even, disagree until the count catches up. The engines are unchanged but for not waiting in time lapse. At the length the jar stops, the tools stop, and the second line says `DONE AT 0250 GENS`. The count is on the screen in time lapse and at the end; while watching, the strip of tools has the line.
 
 RAM bank 0 is the kit's picture, which holds the two lines of words. Banks 1 and 2 hold the jar. Each is six columns of cells, then the background colour, the glass and the cursor's switch, each a 64 byte table indexed by row plus 1. `src/jar_defs.inc` has the addresses.
 
@@ -85,12 +106,23 @@ Care happens between two generations, as in the rule book. On the cartridge a ge
 
 ## Controls
 
+On the shelf:
+
+| Control | What |
+| --- | --- |
+| Left, right | Another bottle |
+| Fire, RESET | Pour it into a jar |
+| Down | To the settings: left and right choose one, fire changes it, up goes back |
+
+In the jar:
+
 | Control | What |
 | --- | --- |
 | Stick | Move the cursor |
-| Fire | Use the tool in hand |
+| Fire | Use the tool in hand. In time lapse, held, a look at the jar |
 | Down past the floor | Into the strip of tools. Left and right choose, up goes back |
-| RESET | A new jar |
+| RESET | A new jar of the same culture, with the same settings |
+| SELECT | Back to the shelf |
 
 | Tool | On screen | What fire does |
 | --- | --- | --- |
@@ -109,8 +141,9 @@ The first line under the jar is the mood, the drops in the can, the warmth and t
 | Check | What it holds |
 | --- | --- |
 | `sims/test_model.py` | The rule book: 39 checks |
-| `tests/test_jar.py` | 262 line frames, no stray reads or writes, a clear stack, the tables in RAM, every kernel write on its cycle. 24,000 frames of random stick and fire: the cursor, strip, tools, light, warmth and can against the model each frame, and the same drops, cuts and lids in the same places. The words, and RESET |
-| `tests/test_engine.py` | The cartridge's jar against the model after every drop, cut and lid, and after every generation: all cells, history, mood, spores, noise. Seventeen jars, with care applied in most of them. The longest job of the engine and the care. `--long` runs ten times as many generations |
+| `tests/test_jar.py` | 262 line frames, no stray reads or writes, a clear stack, the tables in RAM, every kernel write on its cycle. The shelf's picture against the table maker's, choosing a bottle, the settings and their words, the pour's four steps, and SELECT back. A run of 250 generations in time lapse, counted as the engine shows them, its end, and a look with fire. 24,000 frames of random stick and fire: the cursor, strip, tools, light, warmth and can against the model each frame, and the same drops, cuts and lids in the same places. The words, and RESET |
+| `tests/test_engine.py` | The cartridge's jar against the model after every drop, cut and lid, and after every generation: all cells, history, mood, spores, noise. Nineteen jars, with care applied in most of them, two of them in time lapse. The longest job of the engine and the care. `--long` runs ten times as many generations |
+| `tests/test_mites.py` | The same for moss and mites: seven jars, one in time lapse |
 | `tests/test_picture.py` | The emulator's screenshot against the model, all 20,480 dots of the jar, in four states |
 
 The first three need no emulator beyond Python. The two cartridge ones use the kit's cycle exact 6507, which draws nothing. The picture check needs the atari-2600 skill's emulator and says SKIPPED without it. A test card build, `build/agar-card.bin`, fills the jar with noise that never grows, for that check.

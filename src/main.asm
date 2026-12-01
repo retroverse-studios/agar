@@ -2,8 +2,8 @@
 ; cartridge built on the lab kit (kit/KIT.md). docs/01-spec.md says what it
 ; is to be; sims/moss_model.py is the rule book.
 ;
-; The cartridge has one room, the jar. It takes the kit's menu's place, so
-; the console starts in the jar and SELECT has nowhere to go.
+; The cartridge has two rooms: the shelf, which takes the kit's menu's place,
+; so the console starts there and SELECT goes back to it, and the jar.
 
         processor 6502
 
@@ -15,6 +15,7 @@ SL_ENGINE       = 3             ; a generation of the moss
 SL_CARE         = 4             ; water, trimming and the lid
 SL_MITES        = 5             ; a generation of moss and mites
 SL_CARD         = 6             ; the test card, in that build only
+SL_SHELF        = 7             ; the shelf, room 0
 SL_MENU         = SL_JAR        ; the kit's name for room 0's slice
 
         include "kit_defs.inc"
@@ -70,9 +71,16 @@ ZPEND   = JARZP_END             ; for the tests' stack check
         include "rooms/card.inc"
     ENDIF
 
-; The empty slices, up to the fixed one.
-        org 7 * $800
+        org SL_SHELF * $800
         rorg $F000
-        ds (SLICES - 8) * $800, $FF
+    IFNCONST TESTCARD
+        include "rooms/shelf.inc"
+        ECHO "slice 7, the shelf:", [$F800 - *]d, "bytes free"
+    ENDIF
+
+; The empty slices, up to the fixed one.
+        org 8 * $800
+        rorg $F000
+        ds (SLICES - 9) * $800, $FF
 
         include "kit_fixed.inc"

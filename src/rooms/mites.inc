@@ -437,7 +437,9 @@ MOut    TIME_LEFT MOUT_TICKS
 ; When it is time, the generation is shown, with how much of the jar is moss
 ; and how much mites, as a percentage in decimal.
         SUBROUTINE
-MWait   ldx warm
+MWait   bit lab                 ; time lapse: no waiting
+        bmi .due
+        ldx warm
         lda ewait
         cmp MGenFrames,x
         bcs .due

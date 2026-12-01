@@ -120,6 +120,8 @@ JarBr   bne JarLine1            ; 76
 
 ; Rows 62 and 63, four scanlines, no cells: the floor, and the screen handed
 ; back as the kit keeps it. The first of them starts one cycle from here.
+; Time lapse's kernel (jar.inc) comes here too, at the start of a line.
+JarFloor
         lda #$FE                ; 1     the floor, three lines of it
         sta PF2                 ; 4
         lda #0                  ; 6
@@ -169,7 +171,7 @@ JarBr   bne JarLine1            ; 76
 ; write crosses a page.
         SUBROUTINE
 JarPutB sta $3E
-        jmp .two
+        bne .two                ; every caller has just loaded A, a bank: never 0
 JarPut  sta $3E
         lda jr
         sta JAR_COL0+$400,y

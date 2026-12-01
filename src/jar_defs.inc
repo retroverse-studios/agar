@@ -55,6 +55,11 @@ MOSS_COL        = CELL_COL      ; the kit's green
 ; The ball is 1 clock wide.
 JAR_CTRLPF      = $05
 
+AGAR_COL        = $2A           ; the agar a pour fills the jar with
+WALL_COL        = $02           ; the shelf: the wall behind it
+PLANK_COL       = $F4           ; and its plank
+SHELF_INK       = $9C           ; the bottles: glass, so pale blue
+
 START_X         = 24            ; where the cursor starts: sims/moss_model.py
 START_Y         = 38
 START_LIGHT     = 22
@@ -69,6 +74,36 @@ MBEGIN_TICKS    = 25            ; moss and mites: a generation begun, measured a
 MROW1_TICKS     = 21            ; the first half of a row, 1,150
 MROW2_TICKS     = 21            ; the second half, about as long as the first
 MOUT_TICKS      = 18            ; the row written out and the next fetched, 985
+
+; The rooms. The shelf takes the kit's menu's place, room 0, so SELECT goes
+; back to it. The test card has no shelf.
+    IFCONST TESTCARD
+ROOM_JAR        = 0
+    ELSE
+ROOM_SHELF      = 0
+ROOM_JAR        = 1
+ROOM_LAPSE      = 2             ; the jar, with time lapse's kernel
+    ENDIF
+LAPSE_TIM1      = 127           ; time lapse's kernel: timer ticks for its first 108 lines,
+LAPSE_TIM2      = 18            ; and for the last 16. The kit's timer macros take 127 at most
+
+; The pour, a scene when a jar starts (pour, in jar_zp.inc).
+P_FALL          = 1             ; a stream falls from the mouth to the floor
+P_FILL          = 2             ; the agar rises from the floor to FILL_TOP
+P_STOP          = 3             ; the stream stops, from the top
+P_SOW           = 4             ; the agar sets, a row at a time from the top, and the culture is sown
+
+; The shelf's settings (lab, in jar_zp.inc).
+LAB_LENGTH      = $03           ; how many generations: forever, 250, 500, 1000
+LAB_LAPSE       = $80           ; time lapse: the picture off while the jar works
+LAB_DONE        = $40           ; the jar has run its length, and stopped
+
+; bits of the shelf's sdirty: the words to draw again
+S_NAME          = $03           ; the name, two halves
+S_LENGTH        = $04
+S_LAPSE         = $08
+SWORD_TICKS     = 36            ; the longest piece of the shelf's words, twelve characters
+SROW_TICKS      = 20            ; a row of the shelf drawn, both banks and planes
 
 ; The engine's stages: a generation, in jobs short enough for the picture-off time.
 E_BEGIN         = 0             ; take up the light, and clear the engine's sums
@@ -98,6 +133,10 @@ D_MOOD          = $01
 D_SPORES        = $02
 D_DROPS         = $04
 D_WARM          = $08
+D_GENH          = $10           ; on the second line, in time lapse or at the end: the
+D_GENL          = $20           ; generations, the high two digits and the low two,
+D_LABEL         = $40           ; the word before them,
+D_GENSW         = $80           ; and the word after
 
 MOOD_DEAD       = 0             ; as sims/moss_model.py's MOODS
 MOOD_ASLEEP     = 1

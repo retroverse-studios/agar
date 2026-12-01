@@ -369,7 +369,9 @@ EAir    ldy ey                  ; the new row, which was counted against the old
 ; says how the moss is. All of it in one job, so that care can have a
 ; generation begun again at any moment before.
         SUBROUTINE
-EWait   ldx warm
+EWait   bit lab                 ; time lapse: no waiting
+        bmi .due
+        ldx warm
         lda ewait
         cmp GenFrames,x
         bcs .due

@@ -199,8 +199,10 @@ def checks(scale):
 
     longest = {}
 
-    def case(name, rows, gens, play, seed, want=lambda s: True, light=22, warm=None):
+    def case(name, rows, gens, play, seed, want=lambda s: True, light=22, warm=None, lapse=False):
         cart = Cart()
+        if lapse:
+            cart.poke("lab", 0x80)
         model = mm.Jar()
         if rows is not None:
             cart.sow(rows, light)
@@ -243,6 +245,9 @@ def checks(scale):
     case("a checked jar, the busiest a row can be", [(0x555555555555 if y & 2 else 0xCCCCCCCCCCCC) & mm.jar_mask(48, True)[y]
                                                      for y in range(mm.H)], 40, still, 9)
     case("an empty jar", [0] * mm.H, 30, wander, 7, lambda s: s["moods"] == {"DEAD"})
+    case("the spore in time lapse", None, 400, still, 30, lapse=True,
+         want=lambda s: 60 * (len(s["frames"]) - 1) / (s["frames"][-1] - s["frames"][0]) > 10)
+    case("a thick soup in time lapse", soup(4, 0.35), 150, still, 31, lapse=True)
     for w, per_second in enumerate((1.0, 2.0, 4.0)):
         case(f"the spore at warmth {w + 1}", None, 40, still, 20 + w, warm=w,
              want=lambda s: abs(60 * (len(s["frames"]) - 1) / (s["frames"][-1] - s["frames"][0]) - per_second) < 0.15)

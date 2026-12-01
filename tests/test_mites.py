@@ -3,8 +3,8 @@
     python3 tests/test_mites.py             the checks
     python3 tests/test_mites.py --long      five times as many generations
 
-The cartridge runs in the cycle-exact 6507 with the left difficulty switch
-at A, which gives a jar of moss and mites. The sown jar is compared with the
+The cartridge runs in the cycle-exact 6507, and the second bottle on the
+shelf is poured: a jar of moss and mites. The sown jar is compared with the
 model's. Then after every drop, cut and lid, and after every generation, both
 planes of the jar on the screen are compared with the model's moss and mites,
 and so are the percentages the status line shows.
@@ -17,7 +17,7 @@ import jarcart as jc
 import mites_model as mt
 import moss_model as mm
 from labtest import Lab, report
-from test_jar import picture
+from test_jar import picture, ready
 
 WATER, TRIM, LIGHT, WARM, LID = range(5)
 
@@ -67,10 +67,11 @@ class Cart:
                 self.longest[what] = max(self.longest.get(what, 0), m.clk - clk)
 
         m.step = watched
+        ready(self.lab, culture=1)          # moss and mites, the second bottle
         for n in range(200):
-            self.frame("", False)
-            if self.z("jbank") in (1, 2) and self.z("estage") != sym["M_SEED"]:
+            if self.z("estage") != sym["M_SEED"]:
                 break
+            self.frame("", False)
 
     def z(self, name, i=0):
         return self.lab.z(name, i)
@@ -79,7 +80,7 @@ class Cart:
         self.lab.m.ram[self.lab.sym[name] & 0x7F] = v
 
     def frame(self, stick, fire):
-        lines = self.lab.run.frame(stick=stick, fire=fire, left_a=True)
+        lines = self.lab.run.frame(stick=stick, fire=fire)
         if lines != 262:
             self.lab.bad_frames.append((self.lab.n, lines))
         self.lab.n += 1
@@ -173,9 +174,11 @@ def checks(scale):
 
     longest = {}
 
-    def case(name, gens, play, seed, want=lambda s: True, warm=None):
+    def case(name, gens, play, seed, want=lambda s: True, warm=None, lapse=False):
         cart = Cart()
-        ok(cart.z("culture") == 1, f"{name}: the switch at A gives moss and mites")
+        ok(cart.z("culture") == 1, f"{name}: the second bottle on the shelf gives moss and mites")
+        if lapse:
+            cart.poke("lab", 0x80)
         model = mt.MitesJar()
         model.light = cart.z("light")
         if warm is not None:
@@ -203,6 +206,8 @@ def checks(scale):
     case("every tool", 120, gardener([WATER, TRIM, LIGHT, LID, WATER]), 5,
          lambda s: min(s["water"], s["trim"], s["lid"]) > 0)
     case("at warmth 1", 15, still, 6, warm=0)
+    case("in time lapse", 150, still, 7, lapse=True,
+         want=lambda s: 60 * (len(s["frames"]) - 1) / (s["frames"][-1] - s["frames"][0]) > 2.8)
 
     stages = {0: "begin", 1: "row", 2: "wait", 3: "sow", 4: "row2", 5: "out"}
     jobs = []

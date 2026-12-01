@@ -58,3 +58,12 @@ em1     ds 6            ; and the twos
 eo      ds 6            ; the new row
 ECULT_END
 culture ds 1            ; 0 the moss jar (Life), 1 moss and mites
+
+; Four bytes more, which the kit keeps for its multiply's pointers: their high
+; bytes. Agar never multiplies (decision 29). They outlast a room, so the
+; shelf's choices reach the jar.
+lab     = pSL+1         ; the shelf's settings: LAB_LENGTH, LAB_LAPSE
+egenh   = pSH+1         ; generations shown, in decimal, the high two digits. The
+                        ; kit's start leaves $F0 or more here, which no count can be
+egen    = pDL+1         ; and the low two
+pour    = pDH+1         ; the pour under way, P_FALL and so on; 0 none
