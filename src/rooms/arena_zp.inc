@@ -4,8 +4,9 @@
 ; (cart_fixed.inc) use them: the arena draws with the jar's kernel.
 ;
 ; Kept from the jar's: jbank, jlast, jr and jp as the kernel and the rows
-; want them; curx, cury and curat, the cursor; `light`, A's lamp; lshown,
-; held and lastjoy, as the jar uses them.
+; want them; curx, cury and curat, the cursor; `light`, A's lamp's top row
+; where the player wants it, and lshown, where the picture has it; held and
+; lastjoy, as the jar uses them.
 
 astage  ds 1            ; the engine's stage, AS_BEGIN and so on
 ay      ds 1            ; the row it has got to; while the picture is made, how far that is
@@ -18,14 +19,14 @@ adirty  ds 1            ; words to draw again
 ;       lamps << 6 | armour << 3 | life        lamps: the match has lamps and tools
 astrA   ds 2
 astrB   ds 2
-lampb   ds 1            ; B's lamp's top row. A's is `light`
+lampb   ds 1            ; B's lamp's top row
+alamp   ds 1            ; A's, as this generation has it: `light` when it began
 acharge ds 2            ; the tools' charges, A's and B's
 atool   ds 1            ; the tool in hand
 aai     ds 2            ; the console's play
 alive   ds 1            ; bit 0: A has a cell this generation, bit 1: B has
 lagA    ds 1            ; the new row's byte before, a byte behind
 lagB    ds 1
-atmp    ds 1
 pSprA   ds 2            ; A's spread table for this row
 pSprB   ds 2            ; and B's
 ; Four rows of cells, each with an empty byte either side for the spread:
@@ -44,8 +45,8 @@ AB      ds 6            ; and B
 AENG_END                ; the engine clears from ag0 to here at each generation
 
 ; The other four tables' pointers are pairs of the kit's scratch, and the
-; engine's sums use the rest of it. All are set again at the start of every
-; job, so none needs to last between jobs.
+; engine's sums use the rest of it, and a byte of the kit's text. All are set
+; again in every job that uses them, so none needs to last between jobs.
 pAtkBA  = mw            ; B attacking A
 pAtkAB  = r0            ; A attacking B
 pAgeA   = t0            ; t0 and the low byte of pSL
@@ -55,4 +56,5 @@ anearA  = pSH
 anearB  = pDL
 afallA  = pDH           ; A fallen, then B kept
 afallB  = r2
+atmp    = tlen          ; the kit's text's, free but while words are drawn
 akeepA  = atmp

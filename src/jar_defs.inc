@@ -90,6 +90,13 @@ ARENA_BOTTLE    = 2             ; the shelf's bottle for it
 ; The arena (arena.inc, arena_engine.inc).
 A_INIT          = $80           ; ArenaEntry's A: start the room
 A_CELL_COL      = $36           ; both strains' colour: A fills a cell, B half of one
+A_DARK_COL      = $00           ; the jar where no lamp shines
+A_LAMP_COL      = $84           ; A's lamp
+B_LAMP_COL      = $C4           ; B's
+AB_LAMP_COL     = $A4           ; both
+A_START_X       = 24            ; the cursor starts over the middle of A's lamp
+A_START_Y       = 10
+AJOB_TICKS      = 6             ; the lamp a row on, or the cursor shown or hidden
 AS_BEGIN        = 0             ; the engine's stages: a generation begins
 AS_SET          = 1             ; a row's masks, place and spread tables
 AS_ROW          = 2             ; the row, a byte at a time

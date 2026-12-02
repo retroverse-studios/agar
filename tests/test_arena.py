@@ -7,8 +7,8 @@ The cartridge runs in the cycle-exact 6507, and the third bottle on the
 shelf is poured: a match between two wild strains. The strains and the seed
 are read from the cartridge, the rule book plays the same match, and the
 sown jar and then every generation are compared, both planes, cell for cell.
-Three matches are watched; a fourth is in time lapse, for 100 generations,
-and is followed to its end.
+Three matches are watched; in a fourth the stick and fire move A's lamp. A
+fifth is in time lapse, for 100 generations, and is followed to its end.
 """
 import os
 import sys
@@ -45,8 +45,11 @@ class Cart:
                 if stage == sym["AS_BEGIN"] and not any(k == "sown" for k, _ in self.events):
                     a, b = planes()
                     self.events.append(("sown", dict(a=a, b=b, seed=self.z("anoise"),
+                                                     lamps=bool(self.z("astrA", 1) & 0x40),
                                                      strains=[strain(self.z("astrA"), self.z("astrA", 1)),
                                                               strain(self.z("astrB"), self.z("astrB", 1))])))
+                if stage == sym["AS_BEGIN"]:        # the lamps this generation will have
+                    self.events.append(("begin", dict(lamps=[self.z("light"), self.z("lampb")])))
                 began.append((stage, m.clk, m.sp))
                 if where == sym["SL_ARENGINE"]:
                     row[0] = m.clk
@@ -101,17 +104,20 @@ def compare(got, model):
     return None
 
 
-def follow(cart, gens=None, length=0, limit=20000):
+def follow(cart, gens=None, length=0, limit=20000, play=None):
     """The cartridge's match against the rule book's: gens generations, or to
-    the end of a match of this length (0: to the last)."""
-    model, taken, seen = None, 0, {"frames": [], "counts": [], "over": None}
+    the end of a match of this length (0: to the last). play(frame) gives the
+    stick and fire for each frame. A's lamp is wherever the cartridge has it
+    when a generation begins, as the rule book has the lamps moved between
+    generations."""
+    model, taken, seen = None, 0, {"frames": [], "counts": [], "over": None, "lamps": []}
     for f in range(limit):
-        cart.lab.frame()
+        cart.lab.frame(*(play(f) if play else ("", False)))
         while taken < len(cart.events):
             kind, got = cart.events[taken]
             taken += 1
             if kind == "sown":
-                model = ac.Arena(got["strains"], got["seed"])
+                model = ac.Arena(got["strains"], got["seed"], tools=got["lamps"])
                 seen["strains"] = got["strains"]
                 wrong = compare(got, model)
                 if wrong:
@@ -119,6 +125,13 @@ def follow(cart, gens=None, length=0, limit=20000):
                 continue
             if model is None:
                 return "a generation before the jar was sown", seen
+            if kind == "begin":
+                if model.lamps is None:
+                    return "no lamps in the match", seen
+                model.lamps = list(got["lamps"])
+                if not seen["lamps"] or seen["lamps"][-1] != got["lamps"]:
+                    seen["lamps"].append(got["lamps"])
+                continue
             model.step()
             wrong = compare(got, model)
             if wrong:
@@ -176,6 +189,55 @@ def checks(scale):
         keep(cart)
 
     name = "match 4"
+    cart = Cart(71)
+    lab, sym = cart.lab, cart.lab.sym
+    start = (lab.z("curx"), lab.z("cury"), lab.z("light"), lab.z("lampb"))
+    ok(start == (sym["A_START_X"], sym["A_START_Y"], 0, ac.ROWS - ac.LAMP_H),
+       f"{name}: the cursor starts over A's lamp, at the top, and B's lamp at the bottom: {start}")
+    tried = {}
+
+    def play(f):
+        if f == 60 or f == 210:
+            tried[f] = (lab.z("curx"), lab.z("cury"))
+        if f < 60:
+            return "D", False                   # held: once, then a row every few frames
+        if f < 70:
+            return "", True                     # fire: the lamp to the cursor
+        if 160 <= f < 200:
+            return "UR", False
+        if 200 <= f < 210:
+            return "", f >= 204
+        return "", False
+    try:
+        wrong, seen = follow(cart, 30 * scale, play=play)
+    except Exception as e:
+        wrong, seen = f"stopped: {e}", {"frames": [], "counts": [], "lamps": []}
+    want = [max(0, min(ac.ROWS - ac.LAMP_H, y - ac.LAMP_H // 2)) for _, y in tried.values()]
+    moved = [l[0] for l in seen["lamps"]]
+    ok(len(tried) == 2 and tried[60][1] == sym["A_START_Y"] + 17 and tried[210][1] == tried[60][1] - 11
+       and tried[210][0] == sym["A_START_X"] + 11 and moved == [0] + want,
+       f"{name}: the stick moves the cursor, a push then a repeat, and fire held brings A's lamp to it: "
+       f"cursor {list(tried.values())}, lamps {seen['lamps']}")
+    ok(not wrong, f"{name}: " + (wrong if wrong else
+                                 f"{len(seen['frames'])} generations the same as the rule book, with A's lamp moved twice"))
+    lab.frames(30)
+    lamp, cy = lab.z("lshown"), lab.z("cury")
+    col = [sym["A_DARK_COL"], sym["A_LAMP_COL"], sym["B_LAMP_COL"], sym["AB_LAMP_COL"]]
+    bk = [sym["SKY_COL"] if y < sym["LIGHT_MIN"] else
+          col[(lamp <= y < lamp + ac.LAMP_H) + 2 * (lab.z("lampb") <= y < lab.z("lampb") + ac.LAMP_H)]
+          for y in range(ac.ROWS + 1)]
+    same = [picture(lab, bank)[1] == bk for bank in (1, 2)]
+    ok(lamp == lab.z("light") and all(same), f"{name}: the picture's lamps have slid to it, in both banks, row {lamp}")
+    blink = []
+    for _ in range(32):
+        lab.frame()
+        ent = picture(lab, lab.z("jbank"))[3]
+        blink.append(tuple(y for y, v in enumerate(ent) if v))
+    ok(set(blink) == {(), (cy,)} and blink.count(()) in (15, 16, 17),
+       f"{name}: the cursor shows at its cell eight frames in sixteen: {sorted(set(blink))}, hidden {blink.count(())} of 32")
+    keep(cart)
+
+    name = "match 5"
     cart = Cart(53, length=1, lapse=True)
     lab, sym = cart.lab, cart.lab.sym
     for _ in range(4):

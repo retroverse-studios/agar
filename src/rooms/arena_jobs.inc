@@ -87,12 +87,15 @@ ASeed   TIME_LEFT ASOW_TICKS
 .more   sec
         rts
 
-; A generation begins: empty sums, rows 0 and 1.
+; A generation begins: A's lamp where the player has it now, empty sums,
+; rows 0 and 1.
         SUBROUTINE
 ABegin  TIME_LEFT ABEGIN_TICKS
         bcs .go
         rts
-.go     lda #0
+.go     lda light
+        sta alamp
+        lda #0
         ldx #AENG_END-ag0-1
 .z      sta ag0,x
         dex
@@ -160,7 +163,7 @@ ASetup  TIME_LEFT ASET_TICKS
         sta lagA
         sta lagB
         lda astrA               ; A's spread
-        ldy light
+        ldy alamp
         jsr ASpread
         sta pSprA
         sty pSprA+1

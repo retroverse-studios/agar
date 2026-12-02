@@ -3,9 +3,13 @@
 ; jar.inc), so that JarCall comes back there; the engine is arena_engine.inc.
 ;
 ; So far: a match between two wild strains, sown, then left to run, to the
-; last or for the shelf's length, watching or in time lapse. The lamps, the
-; cursor, the tools, the console's play and the rest of the words come next.
+; last or for the shelf's length, watching or in time lapse. The player has
+; A's lamp; B's stays over B's home until the console plays it. The tools,
+; the console's play and the rest of the words come next.
 ;
+;       stick           moves the cursor
+;       fire            held, A's lamp follows the cursor: its band of
+;                       A_LAMP_H rows centred on the cursor's row
 ;       RESET           a new match
 ;       SELECT          back to the shelf (the kit does that)
 ;       fire            in time lapse, held: a look at the jar
@@ -24,13 +28,21 @@ ArenaEntry
         lda jbank
         bmi .make
         jsr ArenaSetup          ; the TIA as the kernel needs it
-        jmp AWords
+        jmp .jobs
 .after  lda #CURSOR_COL         ; as the kit left them
         sta COLUPF
         lda #$10
         sta CTRLPF
         lda jbank
-        bpl AWords
+        bmi .make
+.jobs   TIME_LEFT AJOB_TICKS    ; the lamp's slide and the cursor
+        bcs .job
+        jmp AWords
+.job    jsr ALamp
+        bcs .jobs
+        jsr ACursor
+        bcs .jobs
+        jmp AWords
 .make   TIME_LEFT AMAKE_TICKS
         bcc .no
         jsr ArenaMake
@@ -40,7 +52,8 @@ ArenaEntry
         rts
 
 ; The controls. In time lapse the arena is room 2, with time lapse's kernel,
-; once the jar is made and until the end, but not while fire is held.
+; once the jar is made and until the end, but not while fire is held. The
+; stick and the lamp only while watching, before the end.
         SUBROUTINE
 AInput  lda btnNew
         and #1                  ; RESET: a new match
@@ -58,7 +71,155 @@ AInput  lda btnNew
         bmi .set
         ldx #ROOM_LAPSE
 .set    stx room
+        lda lab
+        and #LAB_LAPSE|LAB_DONE
+        bne .out
+        lda joy                 ; the stick: a push moves once, held it repeats
+        cmp lastjoy
+        beq .same
+        sta lastjoy
+        lda #0
+        sta held
+        lda joyNew
+        bne .move
+        beq .fire
+.same   tax
+        beq .fire
+        inc held
+        lda held
+        cmp #KEY_WAIT
+        beq .move
+        cmp #KEY_WAIT+KEY_EVERY
+        bne .fire
+        lda #KEY_WAIT
+        sta held
+.move   jsr AMove
+.fire   bit btn
+        bpl .out
+        lda cury                ; A's lamp, centred on the cursor
+        sec
+        sbc #A_LAMP_H/2
+        bcs .lo
+        lda #0
+.lo     cmp #CELL_ROWS-A_LAMP_H+1
+        bcc .lamp
+        lda #CELL_ROWS-A_LAMP_H
+.lamp   sta light
+.out    rts
+
+; The cursor a cell the way the stick is pushed, inside the picture.
+AMove   bit joy                 ; N = right, V = left
+        bpl .r
+        lda curx
+        cmp #JAR_W-1
+        bcs .r
+        inc curx
+.r      bit joy
+        bvc .l
+        lda curx
+        beq .l
+        dec curx
+.l      lda joy
+        and #$10                ; up
+        beq .u
+        lda cury
+        beq .u
+        dec cury
+.u      lda joy
+        and #$20                ; down
+        beq .d
+        lda cury
+        cmp #CELL_ROWS-1
+        bcs .d
+        inc cury
+.d      rts
+
+; A's lamp slides a row at a time to where the player wants it, as the jar's
+; light does: two rows of the background each step. Carry set if it moved.
+        SUBROUTINE
+ALamp   lda lshown
+        cmp light
+        beq .none
+        bcc .down
+        dec lshown              ; up: the row above comes into the light,
+        ldy lshown
+        jsr APaint
+        lda lshown              ; and the row below the band leaves it
+        clc
+        adc #A_LAMP_H
+        tay
+        jsr APaint
+        sec
         rts
+.down   inc lshown              ; down: the top row leaves the light,
+        ldy lshown
+        dey
+        jsr APaint
+        lda lshown              ; and the band's new last row comes into it
+        clc
+        adc #A_LAMP_H-1
+        tay
+        jsr APaint
+        sec
+        rts
+.none   clc
+        rts
+
+; The cursor shown eight frames in sixteen, while watching and before the
+; end. Carry set if it changed.
+        SUBROUTINE
+ACursor ldx #$FF                ; X: where it should show, $FF nowhere
+        lda lab
+        and #LAB_LAPSE|LAB_DONE
+        bne .want
+        lda frame
+        and #8
+        bne .want
+        ldx cury
+        inx
+.want   cpx curat
+        beq .none
+        stx aspr
+        ldy curat
+        bmi .on
+        lda #0
+        jsr ACursorAt
+.on     ldy aspr
+        sty curat
+        bmi .done
+        lda #2
+        jsr ACursorAt
+.done   sec
+        rts
+.none   clc
+        rts
+
+; Row Y's background, both banks, from where the lamps are in the picture:
+; the sky above the mouth, then dark, A's lamp, B's, or both. It calls
+; nothing of its own: two calls deep from ArenaEntry is as deep as the stack
+; may go above `culture`.
+        SUBROUTINE
+APaint  lda #SKY_COL
+        cpy #LIGHT_MIN
+        bcc .at
+        ldx #0
+        tya
+        sec
+        sbc lshown
+        cmp #A_LAMP_H
+        bcs .a
+        inx
+.a      tya
+        sec
+        sbc lampb
+        cmp #A_LAMP_H
+        bcs .b
+        inx
+        inx
+.b      lda ALampCol,x
+.at     iny
+        jmp ABk
+ALampCol .byte A_DARK_COL, A_LAMP_COL, B_LAMP_COL, AB_LAMP_COL
 
 ; The words, a piece a call, then the engine may work: the second line, in
 ; time lapse or at the end: LAPSING 0123 GENS, or DONE AT.
@@ -138,13 +299,19 @@ ArenaStart
 .z      sta astage,x
         dex
         bpl .z
-        sta curx
-        sta cury
         sta light               ; A's lamp at the top,
+        sta lshown
         sta egen
         sta egenh
         lda #CELL_ROWS-A_LAMP_H ; B's at the bottom
         sta lampb
+        lda #A_START_X
+        sta curx
+        lda #A_START_Y
+        sta cury
+        lda #0
+        sta held
+        sta lastjoy
         lda #NOT_READY
         sta jbank
         lda #CELL_ROWS
@@ -160,6 +327,9 @@ ArenaStart
         jsr AWild
         ldx #2
         jsr AWild
+        lda astrA+1             ; a match with lamps
+        ora #$40
+        sta astrA+1
         jsr ARandom
         sta anoise              ; the match's seed
         lda #AS_SEED
@@ -230,7 +400,7 @@ ARandom lda aspr
 .n      sta aspr
         rts
 
-; Make the jar, a row a call, in both banks: no cells, the light, the glass
+; Make the jar, a row a call, in both banks: no cells, the lamps, the glass
 ; with the lid on, no cursor. After the last row it is ready to be shown,
 ; and the engine sows it.
         SUBROUTINE
@@ -248,13 +418,8 @@ ArenaMake
         iny
         lda #RAM_JAR_B
         jsr JarPut
-        lda #SKY_COL            ; the sky over the lid, the light under it
-        ldy ay
-        cpy #LIGHT_MIN
-        bcc .bk
-        lda #LIT_COL
-.bk     iny
-        jsr ABk
+        ldy ay                  ; the sky over the lid, the lamps under it
+        jsr APaint
         ldy ay
         lda APF2,y
         iny
