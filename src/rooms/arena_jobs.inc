@@ -12,10 +12,10 @@ AJob    ldx astage
         lda AJobLo,x
         pha
         rts
-; By stage: AS_BEGIN, AS_SET1, AS_ROW, AS_SET2, AS_ROW2, AS_OUT, AS_WAIT, AS_SEED, AS_STOP.
-; The rows are the other slice's.
-AJobLo  .byte <(ABegin-1), <(ASetup-1), <(AStop-1), <(ASetup-1), <(AStop-1), <(AOut-1), <(AWait-1), <(ASeed-1), <(AStop-1)
-AJobHi  .byte >(ABegin-1), >(ASetup-1), >(AStop-1), >(ASetup-1), >(AStop-1), >(AOut-1), >(AWait-1), >(ASeed-1), >(AStop-1)
+; By stage: AS_BEGIN, AS_SET, AS_ROW, AS_OUT, AS_WAIT, AS_SEED, AS_STOP. The
+; row is the other slice's.
+AJobLo  .byte <(ABegin-1), <(ASetup-1), <(AStop-1), <(AOut-1), <(AWait-1), <(ASeed-1), <(AStop-1)
+AJobHi  .byte >(ABegin-1), >(ASetup-1), >(AStop-1), >(AOut-1), >(AWait-1), >(ASeed-1), >(AStop-1)
 
 AStop   clc
         rts
@@ -110,7 +110,7 @@ ABegin  TIME_LEFT ABEGIN_TICKS
         bpl .mv
         ldy #2                  ; row 1 into the next
         jsr AGet
-        lda #AS_SET1
+        lda #AS_SET
         sta astage
         sec
         rts
@@ -136,14 +136,11 @@ AGet    sty aspr
         bpl .c
         rts
 
-; For row ay, the job before each half of it: its mask (amidx) and its place
-; in the tables (adi), each for byte 5, and the six pointers: A's and B's
-; spread, two levels more in their own lamp's light; the attacks, by the
-; attacker's bite less the armour; and age, by life. It waits for time enough
-; for the half row too, which comes straight after, before anything can use
-; the kit's scratch that four of the pointers are in.
+; For row ay, the job before it: its mask (amidx) and its place in the
+; tables (adi), each for byte 5, nothing written yet (lagA, lagB), and A's and
+; B's spread, two levels more in their own lamp's light.
         SUBROUTINE
-ASetup  TIME_LEFT ASET_TICKS+AROW_TICKS
+ASetup  TIME_LEFT ASET_TICKS
         bcs .go
         rts
 .go     jsr AMaskOf
@@ -159,47 +156,21 @@ ASetup  TIME_LEFT ASET_TICKS+AROW_TICKS
         clc
         adc #5
         sta adi
+        lda #0
+        sta lagA
+        sta lagB
         lda astrA               ; A's spread
         ldy light
         jsr ASpread
         sta pSprA
-        stx pSprA+1
+        sty pSprA+1
         lda astrB               ; B's
         ldy lampb
         jsr ASpread
         sta pSprB
-        stx pSprB+1
-        lda astrA+1             ; B attacks A: B's bite - A's armour + 4
-        lsr
-        lsr
-        lsr
-        and #7
-        sta aspr
-        lda astrB
-        and #7
-        jsr AAttack
-        sta pAtkBA
-        stx pAtkBA+1
-        lda astrB+1             ; A attacks B
-        lsr
-        lsr
-        lsr
-        and #7
-        sta aspr
-        lda astrA
-        and #7
-        jsr AAttack
-        sta pAtkAB
-        stx pAtkAB+1
-        lda astrA+1             ; age
-        jsr AAge
-        sta pAgeA
-        stx pAgeA+1
-        lda astrB+1
-        jsr AAge
-        sta pAgeB
-        stx pAgeB+1
-        inc astage              ; AS_ROW or AS_ROW2 next
+        sty pSprB+1
+        lda #AS_ROW
+        sta astage
         sec
         rts
 
@@ -213,7 +184,7 @@ AMaskOf ldx ay
 .full   lda #A_FULL_AT
         rts
 
-; A strain's first byte, and Y its lamp's top row -> A, X: its spread table.
+; A strain's first byte, and Y its lamp's top row -> A, Y: its spread table.
 ASpread lsr
         lsr
         lsr
@@ -230,26 +201,8 @@ ASpread lsr
         bcs .plain
         inx                     ; in its own light
         inx
-.plain  ldy ASprT,x
-        jmp ATable
-
-; A the attacker's bite, aspr the armour -> A, X: the attack's table.
-AAttack sec
-        sbc aspr
-        clc
-        adc #4
-        tax
-        ldy AAtkT,x
-        jmp ATable
-
-; A a strain's second byte -> A, X: its age's table.
-AAge    and #7
-        tax
-        dex
-        ldy AAgeT,x
-ATable  lda ATabHi,y
-        tax
-        lda ATabLo,y
+.plain  lda ASprLo,x
+        ldy ASprHi,x
         rts
 
 ; The row written out to the bank not on the screen, and the next fetched.
@@ -287,7 +240,7 @@ AOut    TIME_LEFT AOUT_TICKS
         sta hA,x
         dex
         bpl .mv
-        lda #AS_SET1
+        lda #AS_SET
         sta astage
         inc ay
         lda ay
@@ -313,7 +266,7 @@ AOut    TIME_LEFT AOUT_TICKS
         rts
 
 ; The generation is shown, counted, and the noise moves on. A match is over
-; when a strain has nothing left.
+; when a strain has nothing left, or at its length.
         SUBROUTINE
 AWait   lda anoise
         clc
@@ -331,14 +284,40 @@ AWait   lda anoise
         adc #0
         sta egenh
         cld
-AShown  lda #AS_BEGIN           ; (the tests look at the jar here)
-        ldx alive
-        cpx #3
-        beq .on
+        bit lab                 ; in time lapse, the count on the screen
+        bpl AShown
+        lda adirty
+        ora #AD_GENH|AD_GENL
+        sta adirty
+AShown  lda alive               ; (the tests look at the jar here)
+        cmp #3
+        bne .over
+        lda lab
+        and #LAB_LENGTH
+        beq .on                 ; to the last
+        tax
+        lda egen
+        cmp AEndLo-1,x
+        bne .on
+        lda egenh
+        cmp AEndHi-1,x
+        bne .on
+.over   lda lab
+        ora #LAB_DONE
+        sta lab
+        lda adirty
+        ora #AD_LABEL|AD_GENSW|AD_GENH|AD_GENL
+        sta adirty
         lda #AS_STOP
-.on     sta astage
+        sta astage
+        clc
+        rts
+.on     lda #AS_BEGIN
+        sta astage
         sec
         rts
+AEndLo  .byte $00, $00, $00     ; the lengths in decimal: 100, 200, 300
+AEndHi  .byte $01, $02, $03
 
         SUBROUTINE              ; (the kit's fixed slice follows, and starts without one)
         include "arena_jobs_tables.inc"

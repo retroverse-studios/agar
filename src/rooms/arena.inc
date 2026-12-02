@@ -2,8 +2,13 @@
 ; "The arena on the cartridge"). The jar's slice calls this one (ArenaWork,
 ; jar.inc), so that JarCall comes back there; the engine is arena_engine.inc.
 ;
-; So far: a match between two wild strains, sown, then left to run. The
-; lamps, the cursor, the tools, the console's play and the words come next.
+; So far: a match between two wild strains, sown, then left to run, to the
+; last or for the shelf's length, watching or in time lapse. The lamps, the
+; cursor, the tools, the console's play and the rest of the words come next.
+;
+;       RESET           a new match
+;       SELECT          back to the shelf (the kit does that)
+;       fire            in time lapse, held: a look at the jar
 
 ; The room's work, from the jar's slice: this must be the slice's first byte.
 ; A = A_INIT to start the room, or 0 or 1, the part of the frame (as a room's
@@ -15,25 +20,114 @@ ArenaEntry
         jmp ArenaStart
 .work   tax
         bne .after
+        jsr AInput
         lda jbank
         bmi .make
         jsr ArenaSetup          ; the TIA as the kernel needs it
-        sec
-        rts
+        jmp AWords
 .after  lda #CURSOR_COL         ; as the kit left them
         sta COLUPF
         lda #$10
         sta CTRLPF
         lda jbank
-        bmi .make
-        sec
-        rts
+        bpl AWords
 .make   TIME_LEFT AMAKE_TICKS
         bcc .no
         jsr ArenaMake
         lda jbank
         bmi .make
 .no     clc
+        rts
+
+; The controls. In time lapse the arena is room 2, with time lapse's kernel,
+; once the jar is made and until the end, but not while fire is held.
+        SUBROUTINE
+AInput  lda btnNew
+        and #1                  ; RESET: a new match
+        beq .room
+        lda #ROOM_ARENA
+        sta nextroom
+.room   ldx #ROOM_ARENA
+        lda lab
+        and #LAB_LAPSE|LAB_DONE
+        cmp #LAB_LAPSE
+        bne .set
+        lda jbank
+        bmi .set
+        bit btn
+        bmi .set
+        ldx #ROOM_LAPSE
+.set    stx room
+        rts
+
+; The words, a piece a call, then the engine may work: the second line, in
+; time lapse or at the end: LAPSING 0123 GENS, or DONE AT.
+        SUBROUTINE
+AWords  lda adirty
+        beq .out
+        TIME_LEFT AWORD_TICKS
+        bcc .out
+        lda #KN_ROW
+        sta trow
+        lda adirty
+        lsr
+        bcc .genl
+        lda adirty
+        and #$FF-AD_GENH
+        sta adirty
+        lda egenh
+        ldx #8
+        bne .bcd
+.genl   lsr
+        bcc .label
+        lda adirty
+        and #$FF-AD_GENL
+        sta adirty
+        lda egen
+        ldx #10
+.bcd    stx tcol
+        pha
+        lsr
+        lsr
+        lsr
+        lsr
+        ora #"0"
+        sta jp
+        pla
+        and #$0F
+        ora #"0"
+        sta jp+1
+        lda #<jp
+        sta tptr
+        lda #>jp
+        sta tptr+1
+        lda #2
+        bne .draw
+.label  lsr
+        bcc .gensw
+        lda adirty
+        and #$FF-AD_LABEL
+        sta adirty
+        lda #0
+        sta tcol
+        lda #<ALapseW
+        bit lab
+        bvc .w
+        lda #<ADoneW
+        bne .w
+.gensw  lda adirty
+        and #$FF-AD_GENSW
+        sta adirty
+        lda #12
+        sta tcol
+        lda #<AGensW
+.w      sta tptr
+        lda #>AWordsAt
+        sta tptr+1
+        lda #8
+.draw   sta tlen
+        jsr DrawStr
+.out    sec
         rts
 
 ; A new match: two wild strains, a seed, and the jar to make.
@@ -70,7 +164,13 @@ ArenaStart
         sta anoise              ; the match's seed
         lda #AS_SEED
         sta astage
-        clc
+        lda lab                 ; a new match
+        and #$FF-LAB_DONE
+        sta lab
+        bpl .watch
+        lda #AD_LABEL|AD_GENSW|AD_GENH|AD_GENL
+        sta adirty              ; time lapse: the count on the second line
+.watch  clc
         rts
 
 ; A wild strain into astrA+X: every trait 1, then 8 points, each to a trait
@@ -212,7 +312,11 @@ ArenaSetup
         lda #GLASS_COL
         sta COLUPF
         lda #SKY_COL
-        sta COLUBK
+        ldx room                ; nothing but black in time lapse
+        cpx #ROOM_LAPSE
+        bne .sky
+        lda #DARK_COL
+.sky    sta COLUBK
         lda #POS_P0
         ldx #0
         jsr PosObject
@@ -230,6 +334,12 @@ ArenaSetup
         jsr .rts
         sta HMCLR
 .rts    rts
+
+        ALIGN 256               ; the words must share a page
+AWordsAt
+ALapseW .byte "LAPSING "
+ADoneW  .byte "DONE AT "
+AGensW  .byte " GENS   "
 
         include "arena_tables.inc"
         IF ArenaEntry != $F000

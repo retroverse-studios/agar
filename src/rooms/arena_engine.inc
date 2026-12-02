@@ -17,62 +17,100 @@
 ;
 ; Every chance is read from a table of 128 bytes in which each bit is set in
 ; n of them (arena_engine_tables.inc). Which table depends on the strains and
-; the lamps, so each job points six pointers at the tables first (ASetup).
+; the lamps: the spread's pointers are set once a row (ASetup), and the
+; attacks' and age's, which are in the kit's scratch, at each call here.
 ;
 ; On screen the first plane is A and the second A and B, as moss and mites.
 ; The engine keeps three rows: this one (hA, hB), the next (nA, nB), and the
 ; row above already spread (AA, AB). It writes the new row over this one a
 ; byte behind where it reads (lagA, lagB), so it needs no row of its own.
 
-; The engine is two slices. This one works out half a row at a time, and
-; holds the chance tables; arena_jobs.inc does the rest. The jar's slice
-; calls whichever a stage needs (ArenaWork, jar.inc).
+; The engine is two slices. This one works out a row, a byte at a time for as
+; long as there is time, and holds the chance tables; arena_jobs.inc does the
+; rest. The jar's slice calls whichever a stage needs (AEngine, jar.inc).
 ;
-; Half a row, from the jar's slice by JarCall: this must be the slice's first
-; byte. The job before it set the pointers, and asked for time enough for both.
-; Carry set if it did something and there may be more to do.
+; From the jar's slice by JarCall: this must be the slice's first byte. Carry
+; set if the row is done; clear if there was no time for more.
         SUBROUTINE
 ARow    TIME_LEFT AROW_TICKS
         bcs .go
-        lda astage              ; (never, but if so the pointers may be stale:
-        sec                     ; set them again first)
-        sbc #1
-        sta astage
+        rts
+.go     jsr APointers
+        lda ay                  ; the byte next: adi less the row's place,
+        asl                     ; noise + 6 x the row
+        sta aspr
+        asl
         clc
+        adc aspr
+        clc
+        adc anoise
+        eor #$FF
+        sec
+        adc adi
+        tax
+.b      jsr AByte
+        dex
+        bmi .done
+        TIME_LEFT ABYTE_TICKS
+        bcs .b
         rts
-.go     lda astage
-        cmp #AS_ROW2
-        beq .second
-        lda #0                  ; bytes 5 to 3
-        sta lagA
-        sta lagB
-        ldx #5
-        jsr AByte
-        ldx #4
-        jsr AByte
-        ldx #3
-        jsr AByte
-        lda #AS_SET2
+.done   lda #AS_OUT
         sta astage
         sec
         rts
-.second lda amidx               ; bytes 2 to 0
+
+; The attacks' tables, by the attacker's bite less the armour, and age's, by
+; life. They depend only on the strains, but the kit's scratch they are in
+; lasts only while this slice has the time.
+APointers
+        lda astrA+1             ; B attacks A: B's bite - A's armour + 4
+        lsr
+        lsr
+        lsr
+        and #7
+        sta aspr
+        lda astrB
+        and #7
+        clc
+        adc #4
         sec
-        sbc #3
-        sta amidx
-        lda adi
+        sbc aspr
+        tax
+        lda AAtkLo,x
+        sta pAtkBA
+        lda AAtkHi,x
+        sta pAtkBA+1
+        lda astrB+1             ; A attacks B
+        lsr
+        lsr
+        lsr
+        and #7
+        sta aspr
+        lda astrA
+        and #7
+        clc
+        adc #4
         sec
-        sbc #3
-        sta adi
-        ldx #2
-        jsr AByte
-        ldx #1
-        jsr AByte
-        ldx #0
-        jsr AByte
-        lda #AS_OUT
-        sta astage
-        sec
+        sbc aspr
+        tax
+        lda AAtkLo,x
+        sta pAtkAB
+        lda AAtkHi,x
+        sta pAtkAB+1
+        lda astrA+1             ; age, by life
+        and #7
+        tax
+        lda AAgeLo-1,x
+        sta pAgeA
+        lda AAgeHi-1,x
+        sta pAgeA+1
+        lda astrB+1
+        and #7
+        tax
+        lda AAgeLo-1,x
+        sta pAgeB
+        lda AAgeHi-1,x
+        sta pAgeB+1
         rts
 
 ; The spread of row {1} at byte X: each cell, or a cell either side, is set.
@@ -95,21 +133,19 @@ ARow    TIME_LEFT AROW_TICKS
 AByte   ASPREAD nA              ; A beside each cell: the row below,
         sta anearA
         ASPREAD hA              ; this row,
-        sta akeepA
+        tay
         ora anearA
         ora AA,x                ; and the row above
         sta anearA
-        lda akeepA
-        sta AA,x                ; this row, spread, for the next
+        sty AA,x                ; this row, spread, for the next
         ASPREAD nB              ; B the same
         sta anearB
         ASPREAD hB
-        sta akeepA
+        tay
         ora anearB
         ora AB,x
         sta anearB
-        lda akeepA
-        sta AB,x
+        sty AB,x
         lda adi                 ; the attacks: 43 on in the tables
         clc
         adc #A_OFF_ATTACK

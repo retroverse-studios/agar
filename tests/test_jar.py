@@ -342,6 +342,14 @@ def shelf_checks(results, ok):
             break
     lab.frames(10)
     ok(drawn(1) and lab.z("lab") == 0x81, "SELECT goes back to the shelf, the same bottle in hand and the settings kept")
+    lab.press("R")
+    lab.frames(10)
+    arena = read_line(lab, 72)
+    lab.press("L")
+    lab.frames(10)
+    back = read_line(lab, 72)
+    ok(arena == " 100 GENS    TIME LAPSE " and back == " 250 GENS    TIME LAPSE ",
+       f"the arena's lengths are its own, the same setting: {arena!r}, then back {back!r}")
     lab.finish(results)
 
 

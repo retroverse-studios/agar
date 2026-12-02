@@ -78,11 +78,40 @@ JarInit
         sta curat
         rts
 
+;---------------------------------------------------------------- the arena
+; Room 3's start and work. Its own slices do them (arena.inc, and the engine
+; in arena_engine.inc and arena_jobs.inc), called from here so that JarCall
+; comes back here. In time lapse the arena is in room 2, as the jar is, and
+; room 2's work comes here (JarWork); time lapse's kernel runs the engine.
+    IFNCONST TESTCARD
+        SUBROUTINE
+ArenaInit
+        lda #A_INIT
+ArenaWork
+        ldx #SL_ARENA
+        jsr JarCall             ; carry back: the engine may work
+        bcc AEnd
+AEngine TIME_LEFT AENGINE_TICKS ; the engine's jobs, while there is time
+        bcc AEnd
+        ldx astage              ; each stage's slice
+        lda AStageSlice,x
+        tax
+        jsr JarCall
+        bcs AEngine
+AEnd    rts
+AStageSlice .byte SL_ARJOBS, SL_ARJOBS, SL_ARENGINE, SL_ARJOBS, SL_ARJOBS, SL_ARJOBS, SL_ARJOBS
+    ENDIF
+
 ; Called twice a frame with the picture off: A = 0 before the picture. The
 ; care goes first, then the light and the cursor, then the words, and the
 ; engine has what is left.
         SUBROUTINE
 JarWork
+    IFNCONST TESTCARD
+        ldx culture             ; the arena, in time lapse
+        cpx #ARENA_BOTTLE
+        beq ArenaWork
+    ENDIF
         tax
         bne .after
         lda jbank
@@ -137,28 +166,6 @@ JarWork
         lda jbank
         bmi .make
         rts
-
-;---------------------------------------------------------------- the arena
-; Room 3's start and work. Its own slices do them (arena.inc, and the engine
-; in arena_engine.inc), called from here so that JarCall comes back here.
-    IFNCONST TESTCARD
-        SUBROUTINE
-ArenaInit
-        lda #A_INIT
-ArenaWork
-        ldx #SL_ARENA
-        jsr JarCall             ; carry back: the engine may work
-        bcc .out
-.engine TIME_LEFT AENGINE_TICKS
-        bcc .out
-        ldx astage              ; each stage's slice
-        lda AStageSlice,x
-        tax
-        jsr JarCall
-        bcs .engine
-.out    rts
-AStageSlice .byte SL_ARJOBS, SL_ARJOBS, SL_ARENGINE, SL_ARJOBS, SL_ARENGINE, SL_ARJOBS, SL_ARJOBS, SL_ARJOBS, SL_ARJOBS
-    ENDIF
 
 ; The TIA for the jar, and the sprites and the cursor into place: the sprites
 ; make one picture 48 clocks wide, and the playfield, reflected, is the
@@ -744,6 +751,17 @@ JarLapse
         sta WSYNC
         jmp JarFloor
 .work   sta TIM64T
+        lda culture             ; the arena's engine, as AEngine but written
+        cmp #ARENA_BOTTLE       ; out again: a call to it would take the stack
+        bne .e                  ; down onto `culture`
+.arena  TIME_LEFT AENGINE_TICKS
+        bcc .wait
+        ldx astage
+        lda AStageSlice,x
+        tax
+        jsr JarCall
+        bcs .arena
+        bcc .wait
 .e      bit lab
         bvs .wait               ; the end has come
         TIME_LEFT ENGINE_TICKS

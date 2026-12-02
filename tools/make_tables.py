@@ -123,9 +123,10 @@ def mites_tables():
 def arena_engine_tables():
     """The arena engine's tables, from sims/arena_cart.py. -> (rows, jobs):
     the text of arena_rows_tables.inc, for the slice that works out a row:
-    the 11 chance tables of 128 bytes and the masks; and of
-    arena_jobs_tables.inc, for the slice that does the rest: which table each
-    chance is in, the masks again, and the two the sowing reads."""
+    the 11 chance tables of 128 bytes, the masks, and the attacks' and age's
+    tables' addresses; and of arena_jobs_tables.inc, for the slice that does
+    the rest: the spread's tables' addresses, the masks again, and the two
+    tables the sowing reads."""
     import arena_cart as ac
     shut = mm.jar_mask(W, False)
     masks = [0]
@@ -143,6 +144,10 @@ def arena_engine_tables():
     for n in nums:
         rows.append(f"AC{n}\n" + byte_lines(ac.TABLE[n]))
     rows.append("; A coin: which strain may try for an empty cell both may take. Set: A.\nACoin\n" + byte_lines(ac.COIN))
+    rows.append("\n; The attacks' tables, by bite - armour + 4, and age's, by life 1 to 5.\n")
+    for name, which in (("AAtk", ac.ATTACK), ("AAge", ac.AGE)):
+        rows.append(f"{name}Lo\n        .byte " + ", ".join(f"<AC{n}" for n in which) + "\n")
+        rows.append(f"{name}Hi\n        .byte " + ", ".join(f">AC{n}" for n in which) + "\n")
     jobs = [head]
     jobs.append(f"A_OFF_ATTACK    = {ac.OFF_ATTACK}\nA_OFF_AGE       = {ac.OFF_AGE}\n")
     jobs.append(f"A_SPLIT         = {ac.SPLIT}\nA_NOISE_STEP    = {ac.NOISE_STEP}\n")
@@ -152,12 +157,9 @@ def arena_engine_tables():
     jobs.append(f"A_FULL_AT       = {6 * masks.index((1 << W) - 1) + 5}\n")
     jobs.append("\n; By row + 1, down to the neck: the place in the masks of the row's last byte.\nAMaskAt\n" + byte_lines(at))
     jobs.append("ASMasks\n" + mask_bytes)
-    jobs.append("\n; Which table a chance is in: by spread level 0 to 6, by bite - armour + 4, by life 0 to 4.\n")
-    jobs.append("ASprT\n" + byte_lines([nums.index(n) for n in ac.SPREAD]))
-    jobs.append("AAtkT\n" + byte_lines([nums.index(n) for n in ac.ATTACK]))
-    jobs.append("AAgeT\n" + byte_lines([nums.index(n) for n in ac.AGE]))
-    jobs.append("ATabLo\n        .byte " + ", ".join(f"<AC{n}" for n in nums) + "\n")
-    jobs.append("ATabHi\n        .byte " + ", ".join(f">AC{n}" for n in nums) + "\n")
+    jobs.append("\n; The spread's tables, by level 0 to 6.\n")
+    jobs.append("ASprLo\n        .byte " + ", ".join(f"<AC{n}" for n in ac.SPREAD) + "\n")
+    jobs.append("ASprHi\n        .byte " + ", ".join(f">AC{n}" for n in ac.SPREAD) + "\n")
     jobs.append("\n; The two tables the sowing reads, 1 in 2 and 1 in 4, as AC64 and AC32.\n")
     jobs.append("AS64\n" + byte_lines(ac.TABLE[64]) + "AS32\n" + byte_lines(ac.TABLE[32]))
     return "".join(rows), "".join(jobs)

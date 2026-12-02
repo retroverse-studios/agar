@@ -91,19 +91,18 @@ ARENA_BOTTLE    = 2             ; the shelf's bottle for it
 A_INIT          = $80           ; ArenaEntry's A: start the room
 A_CELL_COL      = $36           ; both strains' colour: A fills a cell, B half of one
 AS_BEGIN        = 0             ; the engine's stages: a generation begins
-AS_SET1         = 1             ; the pointers set for the first half of a row
-AS_ROW          = 2             ; the first half of a row
-AS_SET2         = 3             ; the pointers set again
-AS_ROW2         = 4             ; the second half
-AS_OUT          = 5             ; the row written out, the next fetched
-AS_WAIT         = 6             ; the generation shown
-AS_SEED         = 7             ; a new match sown, a row a job
-AS_STOP         = 8             ; the match is over
-AENGINE_TICKS   = 4             ; the least any engine job asks for
+AS_SET          = 1             ; a row's masks, place and spread tables
+AS_ROW          = 2             ; the row, a byte at a time
+AS_OUT          = 3             ; the row written out, the next fetched
+AS_WAIT         = 4             ; the generation shown
+AS_SEED         = 5             ; a new match sown, a row a job
+AS_STOP         = 6             ; the match is over
+AENGINE_TICKS   = 5             ; the least any engine job asks for
 ASOW_TICKS      = 26            ; timer ticks for a row sown
 ABEGIN_TICKS    = 26            ; a generation begun
-AROW_TICKS      = 30            ; half a row
-ASET_TICKS      = 9             ; the pointers set: 433 cycles measured
+AROW_TICKS      = 15            ; the row's pointers and its first byte
+ABYTE_TICKS     = 11            ; each byte after
+ASET_TICKS      = 7             ; a row set up
 AOUT_TICKS      = 18            ; the row out and the next in
 AMAKE_TICKS     = 20            ; a row of the picture made
 LAPSE_TIM1      = 127           ; time lapse's kernel: timer ticks for its first 108 lines,
@@ -116,7 +115,8 @@ P_STOP          = 3             ; the stream stops, from the top
 P_SOW           = 4             ; the agar sets, a row at a time from the top, and the culture is sown
 
 ; The shelf's settings (lab, in jar_zp.inc).
-LAB_LENGTH      = $03           ; how many generations: forever, 250, 500, 1000
+LAB_LENGTH      = $03           ; how many generations: forever, 250, 500, 1000;
+                                ; the arena's: to the last, 100, 200, 300
 LAB_LAPSE       = $80           ; time lapse: the picture off while the jar works
 LAB_DONE        = $40           ; the jar has run its length, and stopped
 
@@ -126,6 +126,13 @@ S_LENGTH        = $04
 S_LAPSE         = $08
 SWORD_TICKS     = 36            ; the longest piece of the shelf's words, twelve characters
 SROW_TICKS      = 20            ; a row of the shelf drawn, both banks and planes
+
+; bits of the arena's adirty: the words to draw again
+AD_GENH         = $01           ; the count, its high two digits
+AD_GENL         = $02           ; and its low two
+AD_LABEL        = $04           ; LAPSING or DONE AT
+AD_GENSW        = $08           ; GENS
+AWORD_TICKS     = 26            ; the longest piece of the arena's words, eight characters
 
 ; The engine's stages: a generation, in jobs short enough for the picture-off time.
 E_BEGIN         = 0             ; take up the light, and clear the engine's sums

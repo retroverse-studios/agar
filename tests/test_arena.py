@@ -7,6 +7,8 @@ The cartridge runs in the cycle-exact 6507, and the third bottle on the
 shelf is poured: a match between two wild strains. The strains and the seed
 are read from the cartridge, the rule book plays the same match, and the
 sown jar and then every generation are compared, both planes, cell for cell.
+Three matches are watched; a fourth is in time lapse, for 100 generations,
+and is followed to its end.
 """
 import os
 import sys
@@ -14,7 +16,7 @@ import sys
 import jarcart as jc
 import arena_cart as ac
 from labtest import Lab, report
-from test_jar import picture
+from test_jar import picture, read_line
 
 ARENA_BOTTLE = 2
 
@@ -24,12 +26,13 @@ def strain(b0, b1):
 
 
 class Cart:
-    def __init__(self, start_frames=0):
+    def __init__(self, start_frames=0, length=0, lapse=False):
         self.lab = Lab(os.path.join(jc.BUILD, "agar.bin"), os.path.join(jc.BUILD, "agar.sym"))
         self.events, self.longest = [], {}
         m, sym = self.lab.m, self.lab.sym
         step, began = m.step, []
         engine = (sym["SL_ARENGINE"], sym["SL_ARJOBS"])
+        row = [None]                            # when ARow began, until its first byte is done
 
         def planes():
             rows, *_, rows2 = picture(self.lab, self.z("jbank"))
@@ -45,6 +48,10 @@ class Cart:
                                                      strains=[strain(self.z("astrA"), self.z("astrA", 1)),
                                                               strain(self.z("astrB"), self.z("astrB", 1))])))
                 began.append((stage, m.clk, m.sp))
+                if where == sym["SL_ARENGINE"]:
+                    row[0] = m.clk
+            elif where == sym["SL_ARENGINE"] and m.pc == sym["AByte"]:
+                began.append(("byte", m.clk, m.sp))
             elif where == sym["SL_ARJOBS"] and m.pc == sym["AShown"]:
                 a, b = planes()
                 self.events.append(("generation", dict(a=a, b=b, frame=self.lab.n, noise=self.z("anoise"))))
@@ -52,6 +59,9 @@ class Cart:
             if began and m.sp > began[-1][2]:
                 stage, clk, _ = began.pop()
                 self.longest[stage] = max(self.longest.get(stage, 0), m.clk - clk)
+                if stage == "byte" and row[0] is not None:
+                    self.longest["row"] = max(self.longest.get("row", 0), m.clk - row[0])
+                    row[0] = None
 
         m.step = watched
         lab = self.lab
@@ -61,11 +71,20 @@ class Cart:
             if lab.z("room") == 0 and not lab.z("clearing") and lab.z("jbank") in (1, 2):
                 break
             lab.frame()
-        for stick, fire in [("R", False)] * ARENA_BOTTLE + [("", True)]:
-            for k in range(6):
-                lab.frame(stick if k < 3 else "", fire and k < 3)
+        if length or lapse:                     # the settings, on the line below the bottles
+            lab.press("D")
+            for _ in range(length):
+                lab.press(fire=True)
+            if lapse:
+                lab.press("R")
+                lab.press(fire=True)
+            lab.press("U")
+        for _ in range(ARENA_BOTTLE):
+            lab.press("R")
+        lab.press(fire=True)
         for _ in range(600):
-            if lab.z("room") == sym["ROOM_ARENA"] and not lab.z("clearing") and lab.z("jbank") in (1, 2):
+            if lab.z("room") in (sym["ROOM_ARENA"], sym["ROOM_LAPSE"]) and not lab.z("clearing") \
+                    and lab.z("jbank") in (1, 2):
                 break
             lab.frame()
 
@@ -82,8 +101,10 @@ def compare(got, model):
     return None
 
 
-def follow(cart, gens, limit=20000):
-    model, taken, seen = None, 0, {"frames": [], "counts": []}
+def follow(cart, gens=None, length=0, limit=20000):
+    """The cartridge's match against the rule book's: gens generations, or to
+    the end of a match of this length (0: to the last)."""
+    model, taken, seen = None, 0, {"frames": [], "counts": [], "over": None}
     for f in range(limit):
         cart.lab.frame()
         while taken < len(cart.events):
@@ -106,9 +127,18 @@ def follow(cart, gens, limit=20000):
                 return f"generation {model.step_no}: the noise is {got['noise']}, the rule book's {model.noise}", seen
             seen["frames"].append(got["frame"])
             seen["counts"].append(model.counts())
-            if len(seen["frames"]) >= gens or not all(model.counts()):
+            over, winner, why = ac.verdict(model, length or 10 ** 9)
+            if over:
+                seen["over"] = (model.step_no, why)
                 return None, seen
-    return f"only {len(seen['frames'])} of {gens} generations in {limit} frames", seen
+            if gens and len(seen["frames"]) >= gens:
+                return None, seen
+    return f"only {len(seen['frames'])} generations in {limit} frames", seen
+
+
+def pace(seen):
+    f = seen["frames"]
+    return f"{60 * (len(f) - 1) / (f[-1] - f[0]):.2f} a second" if len(f) > 1 else "?"
 
 
 def name_of(s):
@@ -122,37 +152,80 @@ def checks(scale):
         results.append((bool(cond), text))
 
     longest = {}
+
+    def keep(cart):
+        for k, v in cart.longest.items():
+            longest[k] = max(longest.get(k, 0), v)
+        cart.lab.finish(results)
+        ok(not cart.lab.m.timer_overruns, f"{name}: no work ran past the end of its time {cart.lab.m.timer_overruns[:3]}")
+
     for n, start in enumerate((0, 37, 101)):
+        name = f"match {n + 1}"
         cart = Cart(start)
-        ok(cart.z("room") == cart.lab.sym["ROOM_ARENA"], f"match {n + 1}: the third bottle on the shelf opens the arena")
+        ok(cart.z("room") == cart.lab.sym["ROOM_ARENA"], f"{name}: the third bottle on the shelf opens the arena")
         try:
             wrong, seen = follow(cart, 30 * scale)
         except Exception as e:                  # a crash or a frame that never ends
             wrong, seen = f"stopped: {e}", {"frames": [], "counts": []}
-        f = seen["frames"]
-        pace = f"{60 * (len(f) - 1) / (f[-1] - f[0]):.2f} a second" if len(f) > 1 else "?"
         who = " against ".join(name_of(s) for s in seen.get("strains", []))
-        ok("strains" in seen and all(ac.valid(s) for s in seen["strains"]), f"match {n + 1}: two legal wild strains, {who}")
+        ok("strains" in seen and all(ac.valid(s) for s in seen["strains"]), f"{name}: two legal wild strains, {who}")
         last = seen["counts"][-1] if seen["counts"] else "?"
-        ok(not wrong, f"match {n + 1}: " + (wrong if wrong else f"{len(f)} generations the same as the rule book, {pace}, cells at the end {last}"))
-        for k, v in cart.longest.items():
-            longest[k] = max(longest.get(k, 0), v)
-        cart.lab.finish(results)
-        ok(not cart.lab.m.timer_overruns, f"match {n + 1}: no work ran past the end of its time {cart.lab.m.timer_overruns[:3]}")
+        ok(not wrong, f"{name}: " + (wrong if wrong else
+                                     f"{len(seen['frames'])} generations the same as the rule book, watching, "
+                                     f"{pace(seen)}, cells at the end {last}"))
+        keep(cart)
 
-    sym = cart.lab.sym
-    names = {sym["AS_BEGIN"]: ("begin", "ABEGIN_TICKS"), sym["AS_SET1"]: ("set", "ASET_TICKS"),
-             sym["AS_ROW"]: ("row", "AROW_TICKS"), sym["AS_SET2"]: ("set2", "ASET_TICKS"),
-             sym["AS_ROW2"]: ("row2", "AROW_TICKS"), sym["AS_OUT"]: ("out", "AOUT_TICKS"),
-             sym["AS_WAIT"]: ("wait", "AENGINE_TICKS"), sym["AS_SEED"]: ("sow", "ASOW_TICKS")}
+    name = "match 4"
+    cart = Cart(53, length=1, lapse=True)
+    lab, sym = cart.lab, cart.lab.sym
+    for _ in range(4):
+        lab.frame()
+    first = read_line(lab, 72)
+    looks = []
+    for k in range(12):
+        lab.frame(fire=4 <= k < 8)
+        looks.append(lab.z("room"))
+    ok(first == "LAPSING 0000 GENS       " and looks[2:4] == [2, 2] and looks[5:8] == [3] * 3 and looks[-2:] == [2, 2],
+       f"{name}, 100 generations in time lapse: it begins with the count, {first!r}, "
+       f"and fire held looks at the jar: rooms {looks}")
+    try:
+        wrong, seen = follow(cart, length=100)
+    except Exception as e:
+        wrong, seen = f"stopped: {e}", {"frames": [], "counts": [], "over": None}
+    who = " against ".join(name_of(s) for s in seen.get("strains", []))
+    ok(not wrong and seen["over"], f"{name}: " + (wrong if wrong else
+                                                  f"{who}, the same as the rule book to its end, {seen['over']}, "
+                                                  f"{pace(seen)} in time lapse"))
+    lab.frames(30)
+    gens = int(f"{lab.z('egenh'):02x}{lab.z('egen'):02x}")
+    line = read_line(lab, 72)
+    stop = (lab.z("astage") == sym["AS_STOP"] and lab.z("lab") & sym["LAB_DONE"]
+            and lab.z("room") == sym["ROOM_ARENA"])
+    ok(stop and seen["over"] and gens == seen["over"][0] and line == f"DONE AT {gens:04d} GENS       ",
+       f"{name}: at the end it stops, on the screen again: {line!r}")
+    lab.press(reset=True)
+    again = None
+    for n in range(300):
+        lab.frame()
+        if lab.z("room") == sym["ROOM_LAPSE"] and read_line(lab, 72) == "LAPSING 0000 GENS       ":
+            again = n
+            break
+    ok(again is not None and lab.z("lab") == 0x81 and lab.z("astage") != sym["AS_STOP"],
+       f"{name}: RESET, a new match with the same settings, in time lapse again {again} frames on")
+    keep(cart)
+
+    names = {sym["AS_BEGIN"]: ("begin", "ABEGIN_TICKS"), sym["AS_SET"]: ("set", "ASET_TICKS"),
+             "row": ("row's first byte", "AROW_TICKS"), "byte": ("each byte", "ABYTE_TICKS"),
+             sym["AS_OUT"]: ("out", "AOUT_TICKS"), sym["AS_WAIT"]: ("wait", "AENGINE_TICKS"),
+             sym["AS_SEED"]: ("sow", "ASOW_TICKS")}
     jobs = []
-    for k, v in sorted(longest.items()):
-        if k not in names:
+    for k, (name, ticks) in names.items():
+        if k not in longest:
             continue
-        name, ticks = names[k]
         limit = (sym[ticks] - 2) * 64
-        jobs.append((v <= limit, f"{name} {v}/{limit}"))
-    ok(all(g for g, _ in jobs) and len(jobs) == 8, "the longest jobs, in cycles, and their limits: " + ", ".join(t for _, t in jobs))
+        jobs.append((longest[k] <= limit, f"{name} {longest[k]}/{limit}"))
+    ok(all(g for g, _ in jobs) and len(jobs) == len(names),
+       "the longest jobs, in cycles, and their limits: " + ", ".join(t for _, t in jobs))
     return results
 
 

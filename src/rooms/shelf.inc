@@ -143,10 +143,10 @@ ShelfInput
         lda pick
         beq .out
         dec pick
-.moved  lda #SHELF_FIRST        ; draw the bottles again, and the name
-        sta sy
+.moved  lda #SHELF_FIRST        ; draw the bottles again, the name, and the
+        sta sy                  ; length, since the arena's are its own
         lda sdirty
-        ora #S_NAME
+        ora #S_NAME|S_LENGTH
         sta sdirty
         rts
 .nl     lda joyNew
@@ -345,7 +345,11 @@ ShelfWords
         sta sdirty
         lda lab
         and #LAB_LENGTH
-        ldy #0                  ; the setting's place on the line
+        ldy pick                ; the arena's lengths follow the rest
+        cpy #ARENA_BOTTLE
+        bne .jar
+        adc #6-1                ; (carry is set)
+.jar    ldy #0                  ; the setting's place on the line
         beq .set
 .lapse  lda sdirty
         and #$FF-S_LAPSE
@@ -391,10 +395,10 @@ ShelfWords
         jmp DrawStr
 
 NameAt  .byte 0, 24, 48, 72
-SetAt   .byte 0, 11, 22, 33, 44, 55
+SetAt   .byte 0, 11, 22, 33, 44, 55, 66, 77, 88, 99
 
-; The settings' words, 11 characters each: the four lengths, then watching
-; and time lapse.
+; The settings' words, 11 characters each: the four lengths, watching and
+; time lapse, then the arena's lengths.
 SetWords
         .byte "FOREVER    "
         .byte "250 GENS   "
@@ -402,3 +406,7 @@ SetWords
         .byte "1000 GENS  "
         .byte "WATCH      "
         .byte "TIME LAPSE "
+        .byte "TO THE LAST"
+        .byte "100 GENS   "
+        .byte "200 GENS   "
+        .byte "300 GENS   "
