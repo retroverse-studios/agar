@@ -44,6 +44,13 @@ AA      ds 6            ; the row above, A, spread
 AB      ds 6            ; and B
 AENG_END                ; the engine clears from ag0 to here at each generation
 
+; While the jar is made, and after the end, the engine's rows are free: a
+; line of words on its way to the screen, then the counts and the result.
+aline   = ag0           ; 24 characters, ag0 to hB+1
+acntA   = AA            ; A's cells, 4 digits in decimal
+acntB   = AA+2          ; B's
+aresult = AA+4          ; who won and why: 0 to 5, as AEndW (arena.inc)
+
 ; The other four tables' pointers are pairs of the kit's scratch, and the
 ; engine's sums use the rest of it, and a byte of the kit's text. All are set
 ; again in every job that uses them, so none needs to last between jobs.

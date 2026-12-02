@@ -51,7 +51,8 @@ ArenaEntry
         jmp AWords
 .make   TIME_LEFT AMAKE_TICKS
         bcc .no
-        jsr ArenaMake
+        jsr ArenaMake           ; carry clear: no time for the next piece
+        bcc .no
         lda jbank
         bmi .make
 .no     clc
@@ -301,12 +302,18 @@ APaint  lda #SKY_COL
         jmp ABk
 ALampCol .byte A_DARK_COL, A_LAMP_COL, B_LAMP_COL, AB_LAMP_COL
 
-; The words, a piece a call, then the engine may work: the second line, in
-; time lapse or at the end: LAPSING 0123 GENS, or DONE AT.
+; The words, a piece a call, then the engine may work: the second line, the
+; strip while watching, LAPSING 0123 GENS in time lapse; after the end,
+; AEndWords.
         SUBROUTINE
 AWords  lda adirty
-        beq .out
-        TIME_LEFT AWORD_TICKS
+        bne .any
+        sec
+        rts
+.any    bit lab
+        bvc .play
+        jmp AEndWords
+.play   TIME_LEFT AWORD_TICKS
         bcc .out
         lda #KN_ROW
         sta trow
@@ -352,9 +359,6 @@ AWords  lda adirty
         lda #0
         sta tcol
         lda #<ALapseW
-        bit lab
-        bvc .w
-        lda #<ADoneW
         bne .w
 .gensw  lsr
         bcc .cells
@@ -565,7 +569,11 @@ ARandom lda aspr
 ; and the engine sows it.
         SUBROUTINE
 ArenaMake
-        ldx #5
+        lda ay
+        cmp #JAR_ROWS
+        bcc .row
+        jmp AMakeWords
+.row    ldx #5
         lda #0
 .z      sta jr,x
         dex
@@ -589,14 +597,95 @@ ArenaMake
         lda #0
         jsr ACursorAt
         inc ay
+        sec
+        rts
+
+; Then the first line, the two strains, in two halves: CELL 3243  VS  MITE
+; 4233, the traits spread, bite, armour, life. After the second the jar is
+; ready to be shown. Reached by a jump, so that DrawStr's own call stays
+; within two of ArenaEntry.
+        SUBROUTINE
+AMakeWords
+        TIME_LEFT ATEXT_TICKS
+        bcs .go
+        rts
+.go     lda #ST_ROW
+        sta trow
+        lda #12
+        sta tlen
         lda ay
         cmp #JAR_ROWS
-        bcc .out
+        bne .right
+        inc ay
+        ldx #23                 ; the line, into aline
+.t      lda ALine1,x
+        sta aline,x
+        dex
+        bpl .t
+        ldx #0                  ; A, then B
+        ldy #0
+.str    lda astrA,x             ; CELL or MITE
+        and #$80
+        lsr
+        lsr
+        lsr
+        lsr
+        lsr
+        sty jp
+        stx jp+1
+        tax
+        lda AKindW,x
+        sta aline,y
+        lda AKindW+1,x
+        sta aline+1,y
+        lda AKindW+2,x
+        sta aline+2,y
+        lda AKindW+3,x
+        sta aline+3,y
+        ldx jp+1
+        lda astrA,x             ; spread and bite,
+        lsr
+        lsr
+        lsr
+        and #7
+        ora #"0"
+        sta aline+5,y
+        lda astrA,x
+        and #7
+        ora #"0"
+        sta aline+6,y
+        lda astrA+1,x           ; armour and life
+        lsr
+        lsr
+        lsr
+        and #7
+        ora #"0"
+        sta aline+7,y
+        lda astrA+1,x
+        and #7
+        ora #"0"
+        sta aline+8,y
+        inx
+        inx
+        ldy #15
+        cpx #4
+        bne .str
         lda #0
+        beq .draw
+.right  lda #0                  ; the second half, and the jar is ready
         sta ay
         lda #RAM_JAR_A
         sta jbank
-.out    rts
+        lda #12
+.draw   sta tcol
+        clc
+        adc #<aline
+        sta tptr
+        lda #>aline
+        sta tptr+1
+        jmp DrawStr             ; (it leaves carry set)
+ALine1  .byte "           VS           "
+AKindW  .byte "CELLMITE"
 
 ; A to the background at index Y, both banks; AGlass to PF2; ACursorAt to ENABL.
 ABk     ldx #<(JAR_BK+$400)
@@ -660,13 +749,83 @@ ArenaSetup
         sta HMCLR
 .rts    rts
 
-        ALIGN 256               ; the words must share a page
+; After the end: who won and why, on the first line, and both strains'
+; cells on the second (aline, from ACount in arena_jobs.inc), each in two
+; halves of twelve.
+        SUBROUTINE
+AEndWords
+        TIME_LEFT ATEXT_TICKS
+        bcc .out
+        lda adirty
+        and #AD_END
+        bne .some
+        sta adirty              ; (nothing else is drawn after the end)
+.out    sec
+        rts
+.some   lsr
+        lsr
+        lsr
+        lsr
+        ldx #0                  ; the first half to draw, X
+.k      lsr
+        bcs .got
+        inx
+        bne .k
+.got    lda ACellBit,x
+        eor #$FF
+        and adirty
+        sta adirty
+        lda #12                 ; tlen; and the half's column
+        sta tlen
+        txa
+        and #1
+        beq .l
+        lda #12
+.l      sta tcol
+        cpx #2
+        bcs .two
+        lda #ST_ROW             ; the first line: AEndW + 24 x the result + the column
+        sta trow
+        lda aresult
+        asl
+        asl
+        asl
+        sta jp
+        asl
+        adc jp                  ; (carry is clear)
+        adc tcol
+        adc #<AEndW
+        sta tptr
+        lda #>AEndW
+        adc #0
+        sta tptr+1
+        jmp DrawStr
+.two    lda #KN_ROW             ; the second: aline + the column
+        sta trow
+        lda tcol
+        clc
+        adc #<aline
+        sta tptr
+        lda #>aline
+        sta tptr+1
+        jmp DrawStr
+AEndW   .byte "YOU WIN: THE LAST LEFT  "
+        .byte "YOU WIN: MOST CELLS     "
+        .byte "CONSOLE WINS: LAST LEFT "
+        .byte "CONSOLE WINS: MOST CELLS"
+        .byte "A DRAW: NOTHING LEFT    "
+        .byte "A DRAW: THE SAME CELLS  "
+
+        ALIGN 32                ; the words must share a page
 AWordsAt
 ANames  .byte "LAMP  FEED  CUT   SHAKE"      ; at 6 x the tool, a character on
 ALapseW .byte "LAPSING "
-ADoneW  .byte "DONE AT "
 AGensW  .byte " GENS   "
 
+        IF >AWordsAt != >(AGensW+7)
+            ECHO "the arena's words cross a page"
+            ERR
+        ENDIF
         include "arena_tables.inc"
         IF ArenaEntry != $F000
             ECHO "ArenaEntry must be the slice's first byte: JarCall enters at $F000"

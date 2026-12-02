@@ -17,7 +17,7 @@ import sys
 import jarcart as jc
 import arena_cart as ac
 from labtest import Lab, report
-from test_jar import picture, read_line
+from test_jar import picture, read_line, PLANE2
 
 ARENA_BOTTLE = 2
 TOOL_NAMES = {1: "feed", 2: "cut", 3: "shake"}
@@ -33,7 +33,7 @@ def strain(b0, b1):
 
 
 class Cart:
-    def __init__(self, start_frames=0, length=0, lapse=False):
+    def __init__(self, start_frames=0, length=0, lapse=False, wipe_b_at=None):
         self.lab = Lab(os.path.join(jc.BUILD, "agar.bin"), os.path.join(jc.BUILD, "agar.sym"))
         self.events, self.longest = [], {}
         m, sym = self.lab.m, self.lab.sym
@@ -63,6 +63,11 @@ class Cart:
             elif where == sym["SL_ARENGINE"] and m.pc == sym["AByte"]:
                 began.append(("byte", m.clk, m.sp))
             elif where == sym["SL_ARJOBS"] and m.pc == sym["AShown"]:
+                shown = sum(k == "generation" for k, _ in self.events)
+                if wipe_b_at is not None and shown == wipe_b_at:   # B gone from the jar on the screen
+                    ram = m.e3ram[self.z("jbank")]
+                    for i in range(6 * 64):
+                        ram[PLANE2 + i] = ram[i]
                 a, b = planes()
                 self.events.append(("generation", dict(a=a, b=b, frame=self.lab.n, noise=self.z("anoise"),
                                                        charges=[self.z("acharge"), self.z("acharge", 1)])))
@@ -237,6 +242,7 @@ def follow(cart, gens=None, length=0, limit=20000, play=None):
             over, winner, why = ac.verdict(model, length or 10 ** 9)
             if over:
                 seen["over"] = (model.step_no, why)
+                seen["verdict"] = (winner, why, model.counts())
                 return None, seen
             if gens and len(seen["frames"]) >= gens:
                 return None, seen
@@ -246,6 +252,21 @@ def follow(cart, gens=None, length=0, limit=20000, play=None):
 def pace(seen):
     f = seen["frames"]
     return f"{60 * (len(f) - 1) / (f[-1] - f[0]):.2f} a second" if len(f) > 1 else "?"
+
+
+def end_words(verdict):
+    """The two lines after the end, from the rule book's verdict."""
+    winner, why, (a, b) = verdict
+    first = {(0, "last one standing"): "YOU WIN: THE LAST LEFT", (0, "most cells at the end"): "YOU WIN: MOST CELLS",
+             (1, "last one standing"): "CONSOLE WINS: LAST LEFT", (1, "most cells at the end"): "CONSOLE WINS: MOST CELLS",
+             (-1, "nothing left alive"): "A DRAW: NOTHING LEFT", (-1, "a tie"): "A DRAW: THE SAME CELLS"}[winner, why]
+    return first.ljust(24), f"YOU {a:04d}    CONSOLE {b:04d}"
+
+
+def strains_line(strains):
+    """The first line while a match is on: CELL 3243  VS  MITE 4233."""
+    one = [f"{ac.KIND_NAMES[s['kind']]} " + "".join(str(t) for t in s["t"]) for s in strains]
+    return f"{one[0]}  VS  {one[1]}"
 
 
 def name_of(s):
@@ -334,9 +355,11 @@ def checks(scale):
     name = "match 5"
     cart = Cart(89)
     lab, sym = cart.lab, cart.lab.sym
-    first = read_line(lab, 72)
     lab.frames(10)
     first = read_line(lab, 72)
+    top = read_line(lab, 64)
+    mine = [strain(lab.z("astrA"), lab.z("astrA", 1)), strain(lab.z("astrB"), lab.z("astrB", 1))]
+    ok(top == strains_line(mine), f"{name}: the first line names the two strains: {top!r}")
     plan = [("tool", 1), ("at", 24, 22), ("fire",), ("lit",), ("used",),
             ("tool", 2), ("at", 30, 45), ("fire",), ("used",),
             ("tool", 3), ("fire",), ("used",),
@@ -357,6 +380,21 @@ def checks(scale):
     lab.frames(20)
     line = read_line(lab, 72)
     ok(line == " LAMP *FEED1 CUT 1 -----", f"{name}: the strip, FEED in hand and the charges left: {line!r}")
+    keep(cart)
+
+    name = "match 7"
+    cart = Cart(29, wipe_b_at=6)
+    lab, sym = cart.lab, cart.lab.sym
+    for _ in range(1500):
+        lab.frame()
+        if lab.z("astage") == sym["AS_STOP"] and not lab.z("adirty"):
+            break
+    lab.frames(4)
+    rows = picture(lab, lab.z("jbank"))[0]
+    a = sum(v.bit_count() for v in rows)
+    lines = (read_line(lab, 64), read_line(lab, 72))
+    ok(lines == ("YOU WIN: THE LAST LEFT  ", f"YOU {a:04d}    CONSOLE 0000"),
+       f"{name}: B wiped out, as the generation after it is shown: {lines}")
     keep(cart)
 
     name = "match 6"
@@ -380,13 +418,14 @@ def checks(scale):
     ok(not wrong and seen["over"], f"{name}: " + (wrong if wrong else
                                                   f"{who}, the same as the rule book to its end, {seen['over']}, "
                                                   f"{pace(seen)} in time lapse"))
-    lab.frames(30)
+    lab.frames(40)
     gens = int(f"{lab.z('egenh'):02x}{lab.z('egen'):02x}")
-    line = read_line(lab, 72)
+    lines = (read_line(lab, 64), read_line(lab, 72))
     stop = (lab.z("astage") == sym["AS_STOP"] and lab.z("lab") & sym["LAB_DONE"]
             and lab.z("room") == sym["ROOM_ARENA"])
-    ok(stop and seen["over"] and gens == seen["over"][0] and line == f"DONE AT {gens:04d} GENS       ",
-       f"{name}: at the end it stops, on the screen again: {line!r}")
+    want = end_words(seen["verdict"]) if seen.get("verdict") else None
+    ok(stop and seen["over"] and gens == seen["over"][0] and lines == want,
+       f"{name}: at the end it stops, on the screen again, with who won and the cells, as the rule book: {lines}")
     lab.press(reset=True)
     again = None
     for n in range(300):

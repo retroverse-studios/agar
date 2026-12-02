@@ -161,6 +161,8 @@ def arena_engine_tables():
     jobs.append("\n; The spread's tables, by level 0 to 6.\n")
     jobs.append("ASprLo\n        .byte " + ", ".join(f"<AC{n}" for n in ac.SPREAD) + "\n")
     jobs.append("ASprHi\n        .byte " + ", ".join(f">AC{n}" for n in ac.SPREAD) + "\n")
+    jobs.append("\n; How many bits each byte has set, for counting cells at the end of a match.\n")
+    jobs.append("APop\n" + byte_lines([bin(v).count("1") for v in range(256)]))
     jobs.append("\n; The two tables the sowing reads, 1 in 2 and 1 in 4, as AC64 and AC32.\n")
     jobs.append("AS64\n" + byte_lines(ac.TABLE[64]) + "AS32\n" + byte_lines(ac.TABLE[32]))
     tools = [head, "\n; The masks again, and their places, for the tools.\nATMaskAt\n" + byte_lines(at),

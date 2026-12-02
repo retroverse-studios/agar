@@ -12,11 +12,11 @@ AJob    ldx astage
         lda AJobLo,x
         pha
         rts
-; By stage: AS_BEGIN, AS_SET, AS_ROW, AS_OUT, AS_WAIT, AS_SEED, AS_STOP. The
-; row is arena_engine.inc's; the stages between generations, from AS_TOOL,
-; are arena_tools.inc's.
-AJobLo  .byte <(ABegin-1), <(ASetup-1), <(AStop-1), <(AOut-1), <(AWait-1), <(ASeed-1), <(AStop-1)
-AJobHi  .byte >(ABegin-1), >(ASetup-1), >(AStop-1), >(AOut-1), >(AWait-1), >(ASeed-1), >(AStop-1)
+; By stage: AS_BEGIN, AS_SET, AS_ROW, AS_OUT, AS_WAIT, AS_SEED, AS_STOP,
+; AS_COUNT. The row is arena_engine.inc's; the stages between generations,
+; from AS_TOOL, are arena_tools.inc's.
+AJobLo  .byte <(ABegin-1), <(ASetup-1), <(AStop-1), <(AOut-1), <(AWait-1), <(ASeed-1), <(AStop-1), <(ACount-1)
+AJobHi  .byte >(ABegin-1), >(ASetup-1), >(AStop-1), >(AOut-1), >(AWait-1), >(ASeed-1), >(AStop-1), >(ACount-1)
 
 AStop   clc
         rts
@@ -389,11 +389,16 @@ AShown  lda alive               ; (the tests look at the jar here)
 .over   lda lab
         ora #LAB_DONE
         sta lab
-        lda #AD_LABEL|AD_GENSW|AD_GENH|AD_GENL
-        sta adirty              ; over the strip, which is not drawn again
-        lda #AS_STOP
+        lda #0                  ; no words until the cells are counted
+        sta adirty
+        sta ay
+        ldx #3
+.z      sta acntA,x
+        dex
+        bpl .z
+        lda #AS_COUNT
         sta astage
-        clc
+        sec
         rts
 .on     lda #AS_TOOL            ; a tool, if one waits, then the next
         sta astage
@@ -401,6 +406,116 @@ AShown  lda alive               ; (the tests look at the jar here)
         rts
 AEndLo  .byte $00, $00, $00     ; the lengths in decimal: 100, 200, 300
 AEndHi  .byte $01, $02, $03
+
+; The match is over: both strains' cells counted, a row at a time while there
+; is time. Then who won and why (aresult), as verdict() in sims/arena_cart.py:
+; the last strain left, or with both left at the length, the more cells. And
+; the second line, YOU 0812    CONSOLE 0644, for the words to draw.
+        SUBROUTINE
+ACount  TIME_LEFT ACOUNT_TICKS
+        bcs .go
+        rts
+.go     ldy ay
+        iny
+        lda jbank
+        jsr JarGet              ; A
+        ldx #5
+.a      lda jr,x
+        sta AB,x
+        ldy jr,x
+        lda APop,y
+        sed
+        clc
+        adc acntA
+        sta acntA
+        lda acntA+1
+        adc #0
+        sta acntA+1
+        cld
+        dex
+        bpl .a
+        ldy ay
+        iny
+        lda jbank
+        jsr JarGetB             ; B: the second plane less A
+        ldx #5
+.b      lda AB,x
+        eor #$FF
+        and jr,x
+        tay
+        lda APop,y
+        sed
+        clc
+        adc acntB
+        sta acntB
+        lda acntB+1
+        adc #0
+        sta acntB+1
+        cld
+        dex
+        bpl .b
+        inc ay
+        lda ay
+        cmp #CELL_ROWS
+        bcc ACount
+        ldy #0                  ; who won: A alone left,
+        lda alive
+        cmp #1
+        beq .won
+        ldy #2                  ; B alone,
+        cmp #2
+        beq .won
+        ldy #4                  ; neither,
+        cmp #0
+        beq .won
+        ldy #1                  ; or both, at the length: the more cells
+        lda acntA+1
+        cmp acntB+1
+        bne .more
+        lda acntA
+        cmp acntB
+        beq .same
+.more   bcs .won
+        ldy #3
+        bne .won
+.same   ldy #5
+.won    sty aresult
+        ldx #23                 ; the second line
+.t      lda ALine2,x
+        sta aline,x
+        dex
+        bpl .t
+        lda acntA+1
+        ldx #4
+        jsr .digits
+        lda acntA
+        jsr .digits
+        lda acntB+1
+        ldx #20
+        jsr .digits
+        lda acntB
+        jsr .digits
+        lda #AD_END
+        sta adirty
+        lda #AS_STOP
+        sta astage
+        clc
+        rts
+.digits pha                     ; A in decimal, two characters at aline + X
+        lsr
+        lsr
+        lsr
+        lsr
+        ora #"0"
+        sta aline,x
+        pla
+        and #$0F
+        ora #"0"
+        sta aline+1,x
+        inx
+        inx
+        rts
+ALine2  .byte "YOU 0000    CONSOLE 0000"
 
 
         SUBROUTINE              ; (the kit's fixed slice follows, and starts without one)
