@@ -4,12 +4,18 @@
 ;
 ; So far: a match between two wild strains, sown, then left to run, to the
 ; last or for the shelf's length, watching or in time lapse. The player has
-; A's lamp; B's stays over B's home until the console plays it. The tools,
-; the console's play and the rest of the words come next.
+; A's lamp and tools; B's lamp stays over B's home, and B's tools unused,
+; until the console plays them. The console's play and the rest of the words
+; come next.
 ;
 ;       stick           moves the cursor
-;       fire            held, A's lamp follows the cursor: its band of
-;                       A_LAMP_H rows centred on the cursor's row
+;       down past the floor     into the strip of tools on the second line:
+;                       left and right choose one, up goes back into the jar
+;       fire            with LAMP, held: A's lamp follows the cursor, its
+;                       band of A_LAMP_H rows centred on the cursor's row.
+;                       With FEED, CUT or SHAKE: used at the cursor between
+;                       this generation and the next. The cursor waits there,
+;                       lit, until it is
 ;       RESET           a new match
 ;       SELECT          back to the shelf (the kit does that)
 ;       fire            in time lapse, held: a look at the jar
@@ -94,7 +100,29 @@ AInput  lda btnNew
         lda #KEY_WAIT
         sta held
 .move   jsr AMove
-.fire   bit btn
+.fire   bit atool
+        bmi .out                ; in the strip, fire does nothing
+        lda atool
+        and #3
+        beq .lampt
+        tax                     ; FEED, CUT or SHAKE: one use waiting at a
+        lda btnNew              ; time, and only with a charge left
+        bpl .out
+        lda atool
+        and #AT_PEND
+        bne .out
+        lda acharge
+        and AChargeBits-1,x
+        beq .out
+        txa
+        asl
+        asl
+        asl
+        asl
+        ora atool
+        sta atool
+        rts
+.lampt  bit btn
         bpl .out
         lda cury                ; A's lamp, centred on the cursor
         sec
@@ -107,8 +135,43 @@ AInput  lda btnNew
 .lamp   sta light
 .out    rts
 
-; The cursor a cell the way the stick is pushed, inside the picture.
-AMove   bit joy                 ; N = right, V = left
+; The cursor a cell the way the stick is pushed, inside the picture, unless a
+; use waits for it; or in the strip, a tool the way it is pushed.
+AMove   bit atool
+        bpl .jar
+        lda atool               ; the cell left behind, drawn again
+        and #3
+        tax
+        lda ACellBit,x
+        ora adirty
+        sta adirty
+        bit joy                 ; N = right, V = left
+        bpl .nr
+        inx
+.nr     bvc .nl
+        dex
+.nl     txa
+        and #3
+        tax
+        lda joy
+        and #$10                ; up: back into the jar
+        beq .hand
+        lda atool
+        and #$FF-AT_STRIP
+        sta atool
+.hand   lda atool
+        and #$FF-3
+        stx aspr
+        ora aspr
+        sta atool
+        lda ACellBit,x          ; and the cell in hand
+        ora adirty
+        sta adirty
+        rts
+.jar    lda atool
+        and #AT_PEND
+        bne .d
+        bit joy
         bpl .r
         lda curx
         cmp #JAR_W-1
@@ -130,9 +193,20 @@ AMove   bit joy                 ; N = right, V = left
         beq .d
         lda cury
         cmp #CELL_ROWS-1
-        bcs .d
+        bcs .strip
         inc cury
 .d      rts
+.strip  lda atool               ; past the floor, into the strip
+        ora #AT_STRIP
+        sta atool
+        and #3
+        tax
+        lda ACellBit,x
+        ora adirty
+        sta adirty
+        rts
+AChargeBits .byte AC_FEED, AC_CUT, AC_SHAKE
+ACellBit    .byte AD_CELL0, AD_CELL0 << 1, AD_CELL0 << 2, AD_CELL0 << 3
 
 ; A's lamp slides a row at a time to where the player wants it, as the jar's
 ; light does: two rows of the background each step. Carry set if it moved.
@@ -165,17 +239,23 @@ ALamp   lda lshown
 .none   clc
         rts
 
-; The cursor shown eight frames in sixteen, while watching and before the
-; end. Carry set if it changed.
+; The cursor shown eight frames in sixteen, or all the time while a use
+; waits for it; not in the strip, in time lapse or after the end. Carry set
+; if it changed.
         SUBROUTINE
 ACursor ldx #$FF                ; X: where it should show, $FF nowhere
         lda lab
         and #LAB_LAPSE|LAB_DONE
         bne .want
+        bit atool
+        bmi .want
+        lda atool
+        and #AT_PEND
+        bne .show
         lda frame
         and #8
         bne .want
-        ldx cury
+.show   ldx cury
         inx
 .want   cpx curat
         beq .none
@@ -276,7 +356,9 @@ AWords  lda adirty
         bvc .w
         lda #<ADoneW
         bne .w
-.gensw  lda adirty
+.gensw  lsr
+        bcc .cells
+        lda adirty
         and #$FF-AD_GENSW
         sta adirty
         lda #12
@@ -290,6 +372,77 @@ AWords  lda adirty
         jsr DrawStr
 .out    sec
         rts
+.cells  ldx #0                  ; the strip: the first cell to draw, X
+.k      lsr
+        bcs .cell
+        inx
+        bne .k
+.cell   lda ACellBit,x
+        eor #$FF
+        and adirty
+        sta adirty
+        lda lab                 ; not in time lapse or after the end
+        and #LAB_LAPSE|LAB_DONE
+        bne .out
+        txa                     ; six characters: a mark, the name, the charges
+        asl
+        sta jp
+        asl
+        adc jp                  ; (carry is clear)
+        sta tcol
+        tay
+        lda #" "
+        sta jr
+        lda atool
+        and #3
+        sta jp
+        cpx jp
+        bne .name
+        lda #"*"                ; in hand,
+        bit atool
+        bpl .mark
+        lda #">"                ; or chosen in the strip
+.mark   sta jr
+.name   lda ANames,y
+        sta jr+1
+        lda ANames+1,y
+        sta jr+2
+        lda ANames+2,y
+        sta jr+3
+        lda ANames+3,y
+        sta jr+4
+        lda ANames+4,y
+        sta jr+5
+        lda acharge             ; the charges: FEED's,
+        cpx #AT_FEED
+        bne .cut
+        and #AC_FEED
+        bpl .digit
+.cut    cpx #AT_CUT             ; CUT's,
+        bne .shake
+        lsr
+        lsr
+        lsr
+        and #3
+.digit  ora #"0"
+        sta jr+5
+        bne .put
+.shake  cpx #AT_SHAKE           ; and SHAKE's, its name while it has one
+        bne .put
+        and #AC_SHAKE
+        bne .put
+        lda #"-"
+        sta jr+1
+        sta jr+2
+        sta jr+3
+        sta jr+4
+        sta jr+5
+.put    lda #<jr
+        sta tptr
+        lda #>jr
+        sta tptr+1
+        lda #6
+        jmp .draw
 
 ; A new match: two wild strains, a seed, and the jar to make.
         SUBROUTINE
@@ -334,13 +487,18 @@ ArenaStart
         sta anoise              ; the match's seed
         lda #AS_SEED
         sta astage
+        lda #AC_START           ; the tools' charges
+        sta acharge
+        sta acharge+1
         lda lab                 ; a new match
         and #$FF-LAB_DONE
         sta lab
-        bpl .watch
-        lda #AD_LABEL|AD_GENSW|AD_GENH|AD_GENL
-        sta adirty              ; time lapse: the count on the second line
-.watch  clc
+        ldx #AD_CELLS           ; watching, the strip on the second line;
+        bit lab
+        bpl .w
+        ldx #AD_LABEL|AD_GENSW|AD_GENH|AD_GENL
+.w      stx adirty              ; time lapse, the count
+        clc
         rts
 
 ; A wild strain into astrA+X: every trait 1, then 8 points, each to a trait
@@ -502,6 +660,7 @@ ArenaSetup
 
         ALIGN 256               ; the words must share a page
 AWordsAt
+ANames  .byte "LAMP  FEED  CUT   SHAKE"      ; at 6 x the tool, a character on
 ALapseW .byte "LAPSING "
 ADoneW  .byte "DONE AT "
 AGensW  .byte " GENS   "

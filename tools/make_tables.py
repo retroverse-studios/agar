@@ -162,6 +162,7 @@ def arena_engine_tables():
     jobs.append("ASprHi\n        .byte " + ", ".join(f">AC{n}" for n in ac.SPREAD) + "\n")
     jobs.append("\n; The two tables the sowing reads, 1 in 2 and 1 in 4, as AC64 and AC32.\n")
     jobs.append("AS64\n" + byte_lines(ac.TABLE[64]) + "AS32\n" + byte_lines(ac.TABLE[32]))
+    jobs.append("\n; The coin again, for FEED.\nATCoin\n" + byte_lines(ac.COIN))
     return "".join(rows), "".join(jobs)
 
 

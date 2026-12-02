@@ -78,30 +78,6 @@ JarInit
         sta curat
         rts
 
-;---------------------------------------------------------------- the arena
-; Room 3's start and work. Its own slices do them (arena.inc, and the engine
-; in arena_engine.inc and arena_jobs.inc), called from here so that JarCall
-; comes back here. In time lapse the arena is in room 2, as the jar is, and
-; room 2's work comes here (JarWork); time lapse's kernel runs the engine.
-    IFNCONST TESTCARD
-        SUBROUTINE
-ArenaInit
-        lda #A_INIT
-ArenaWork
-        ldx #SL_ARENA
-        jsr JarCall             ; carry back: the engine may work
-        bcc AEnd
-AEngine TIME_LEFT AENGINE_TICKS ; the engine's jobs, while there is time
-        bcc AEnd
-        ldx astage              ; each stage's slice
-        lda AStageSlice,x
-        tax
-        jsr JarCall
-        bcs AEngine
-AEnd    rts
-AStageSlice .byte SL_ARJOBS, SL_ARJOBS, SL_ARENGINE, SL_ARJOBS, SL_ARJOBS, SL_ARJOBS, SL_ARJOBS
-    ENDIF
-
 ; Called twice a frame with the picture off: A = 0 before the picture. The
 ; care goes first, then the light and the cursor, then the words, and the
 ; engine has what is left.
@@ -110,7 +86,9 @@ JarWork
     IFNCONST TESTCARD
         ldx culture             ; the arena, in time lapse
         cpx #ARENA_BOTTLE
-        beq ArenaWork
+        bne .jar
+        jmp ArenaWork
+.jar
     ENDIF
         tax
         bne .after
@@ -986,4 +964,28 @@ JarDropCol   .byte 12, 18
 JarWarmCol   .byte 18, 22
 CultureSlice .byte SL_ENGINE, SL_MITES
 
-
+;---------------------------------------------------------------- the arena
+; Room 3's start and work. Its own slices do them (arena.inc, and the engine
+; in arena_engine.inc and arena_jobs.inc), called from here so that JarCall
+; comes back here. In time lapse the arena is in room 2, as the jar is, and
+; room 2's work comes here (JarWork); time lapse's kernel runs the engine.
+; At the slice's end, after the words' page, where there is room.
+    IFNCONST TESTCARD
+        SUBROUTINE
+ArenaInit
+        lda #A_INIT
+ArenaWork
+        ldx #SL_ARENA
+        jsr JarCall             ; carry back: the engine may work
+        bcc AEnd
+AEngine TIME_LEFT AENGINE_TICKS ; the engine's jobs, while there is time
+        bcc AEnd
+        ldx astage              ; each stage's slice
+        lda AStageSlice,x
+        tax
+        jsr JarCall
+        bcs AEngine
+AEnd    rts
+AStageSlice .byte SL_ARJOBS, SL_ARJOBS, SL_ARENGINE, SL_ARJOBS, SL_ARJOBS, SL_ARJOBS, SL_ARJOBS
+            .byte SL_ARJOBS, SL_ARJOBS, SL_ARJOBS, SL_ARJOBS, SL_ARJOBS
+    ENDIF

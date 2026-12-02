@@ -168,7 +168,8 @@ class Arena:
                         c[k] = min(most, c[k] + 1)
         self.history.append(self.counts())
 
-    # ---- the tools: at once, between two generations
+    # ---- the tools: at once, between two generations. A player can use one between two
+    # generations on the cartridge, and its dice are at the noise + 31 x (1 + the player).
     def set_lamp(self, s, y):
         if self.lamps is None:
             return False
@@ -184,7 +185,7 @@ class Arena:
         if not self.charges or not self.charges[s][tool]:
             return False
         mine, theirs = self.planes(s)
-        at = (self.noise + 31 * self.uses) & 255
+        at = (self.noise + 31 * (1 + s)) & 255          # a use's dice: the noise, and whose it is
         if tool == "feed":
             # About half the empty cells in a 5 by 5 square that have the strain within two cells.
             before = list(mine)

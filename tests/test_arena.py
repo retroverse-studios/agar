@@ -7,8 +7,9 @@ The cartridge runs in the cycle-exact 6507, and the third bottle on the
 shelf is poured: a match between two wild strains. The strains and the seed
 are read from the cartridge, the rule book plays the same match, and the
 sown jar and then every generation are compared, both planes, cell for cell.
-Three matches are watched; in a fourth the stick and fire move A's lamp. A
-fifth is in time lapse, for 100 generations, and is followed to its end.
+Three matches are watched; in a fourth the stick and fire move A's lamp,
+and in a fifth a bot uses each tool. A sixth is in time lapse, for 100
+generations, and is followed to its end.
 """
 import os
 import sys
@@ -19,6 +20,12 @@ from labtest import Lab, report
 from test_jar import picture, read_line
 
 ARENA_BOTTLE = 2
+TOOL_NAMES = {1: "feed", 2: "cut", 3: "shake"}
+
+
+def packed(c):
+    """A player's charges as the cartridge keeps them in a byte."""
+    return c["feed"] | c["cut"] << 3 | c["shake"] << 5
 
 
 def strain(b0, b1):
@@ -57,7 +64,12 @@ class Cart:
                 began.append(("byte", m.clk, m.sp))
             elif where == sym["SL_ARJOBS"] and m.pc == sym["AShown"]:
                 a, b = planes()
-                self.events.append(("generation", dict(a=a, b=b, frame=self.lab.n, noise=self.z("anoise"))))
+                self.events.append(("generation", dict(a=a, b=b, frame=self.lab.n, noise=self.z("anoise"),
+                                                       charges=[self.z("acharge"), self.z("acharge", 1)])))
+            elif where == sym["SL_ARJOBS"] and m.pc == sym["AUsed"]:
+                a, b = planes()
+                self.events.append(("used", dict(a=a, b=b, tool=TOOL_NAMES[(self.z("atool") >> 4) & 3],
+                                                 x=self.z("curx"), y=self.z("cury"))))
             step()
             if began and m.sp > began[-1][2]:
                 stage, clk, _ = began.pop()
@@ -95,6 +107,52 @@ class Cart:
         return self.lab.z(name, i)
 
 
+class Bot:
+    """Plays the stick and fire from a plan: ("tool", k) takes tool k from the
+    strip, ("at", x, y) brings the cursor there, ("fire",) presses fire,
+    ("lit",) notes whether the cursor shows at its cell, ("used",) waits for
+    the use. A push every other frame, so each is a new one."""
+
+    def __init__(self, lab, plan):
+        self.lab, self.plan, self.i, self.lit = lab, plan, 0, []
+
+    def play(self, f):
+        lab = self.lab
+        if self.i >= len(self.plan) or f % 2:
+            return "", False
+        step = self.plan[self.i]
+        tool = lab.z("atool")
+        hand, strip, waiting = tool & 3, tool & 0x80, tool & 0x30
+        kind = step[0]
+        if kind == "tool":
+            if hand == step[1]:
+                if strip:
+                    return "U", False
+                self.i += 1
+                return "", False
+            return ("R" if strip else "D"), False
+        if kind == "at":
+            x, y = lab.z("curx"), lab.z("cury")
+            if (x, y) == step[1:]:
+                self.i += 1
+                return "", False
+            return (("R" if x < step[1] else "L" if x > step[1] else "")
+                    + ("D" if y < step[2] else "U" if y > step[2] else "")), False
+        if kind == "fire":
+            self.i += 1
+            return "", True
+        if kind == "lit":
+            if waiting:
+                ent = picture(lab, lab.z("jbank"))[3]
+                self.lit.append([y for y, v in enumerate(ent) if v] == [lab.z("cury")])
+            if len(self.lit) >= 4 or not waiting:
+                self.i += 1
+            return "", False
+        if not waiting:                         # "used"
+            self.i += 1
+        return "", False
+
+
 def compare(got, model):
     for name, want in (("A", model.a), ("B", model.b)):
         have = got[name.lower()]
@@ -125,6 +183,13 @@ def follow(cart, gens=None, length=0, limit=20000, play=None):
                 continue
             if model is None:
                 return "a generation before the jar was sown", seen
+            if kind == "used":
+                done = model.use(0, got["tool"], got["x"], got["y"])
+                seen.setdefault("used", []).append((got["tool"], got["x"], got["y"]))
+                wrong = compare(got, model) if done else "the rule book has no charge for it"
+                if wrong:
+                    return f"{got['tool']} at {got['x']},{got['y']} after generation {model.step_no}: " + wrong, seen
+                continue
             if kind == "begin":
                 if model.lamps is None:
                     return "no lamps in the match", seen
@@ -138,6 +203,9 @@ def follow(cart, gens=None, length=0, limit=20000, play=None):
                 return f"generation {model.step_no}: " + wrong, seen
             if got["noise"] != model.noise:
                 return f"generation {model.step_no}: the noise is {got['noise']}, the rule book's {model.noise}", seen
+            if model.charges and got["charges"] != [packed(c) for c in model.charges]:
+                return (f"generation {model.step_no}: the charges are {[hex(c) for c in got['charges']]}, "
+                        f"the rule book's {model.charges}"), seen
             seen["frames"].append(got["frame"])
             seen["counts"].append(model.counts())
             over, winner, why = ac.verdict(model, length or 10 ** 9)
@@ -238,6 +306,34 @@ def checks(scale):
     keep(cart)
 
     name = "match 5"
+    cart = Cart(89)
+    lab, sym = cart.lab, cart.lab.sym
+    first = read_line(lab, 72)
+    lab.frames(10)
+    first = read_line(lab, 72)
+    plan = [("tool", 1), ("at", 24, 22), ("fire",), ("lit",), ("used",),
+            ("tool", 2), ("at", 30, 45), ("fire",), ("used",),
+            ("tool", 3), ("fire",), ("used",),
+            ("tool", 3), ("fire",), ("used",),          # none left: nothing happens
+            ("tool", 1), ("at", 20, 25), ("fire",), ("used",)]
+    bot = Bot(lab, plan)
+    try:
+        wrong, seen = follow(cart, 40 * scale, play=bot.play)
+    except Exception as e:
+        wrong, seen = f"stopped: {e}", {"frames": [], "counts": [], "lamps": []}
+    ok(first == " LAMP   FEED3 CUT 2 SHAKE" or first == "*LAMP  FEED3 CUT 2 SHAKE",
+       f"{name}: the strip of tools on the second line, LAMP in hand: {first!r}")
+    used = seen.get("used", [])
+    ok(not wrong and bot.i == len(plan) and [u[0] for u in used] == ["feed", "cut", "shake", "feed"],
+       f"{name}: " + (wrong if wrong else f"FEED, CUT, SHAKE and FEED again, the same as the rule book: {used}, "
+                                          f"and a second SHAKE does nothing; {len(seen['frames'])} generations"))
+    ok(bot.lit and all(bot.lit), f"{name}: while a use waits, the cursor stays lit at its cell: {bot.lit[:4]}")
+    lab.frames(20)
+    line = read_line(lab, 72)
+    ok(line == " LAMP *FEED1 CUT 1 -----", f"{name}: the strip, FEED in hand and the charges left: {line!r}")
+    keep(cart)
+
+    name = "match 6"
     cart = Cart(53, length=1, lapse=True)
     lab, sym = cart.lab, cart.lab.sym
     for _ in range(4):
@@ -279,7 +375,10 @@ def checks(scale):
     names = {sym["AS_BEGIN"]: ("begin", "ABEGIN_TICKS"), sym["AS_SET"]: ("set", "ASET_TICKS"),
              "row": ("row's first byte", "AROW_TICKS"), "byte": ("each byte", "ABYTE_TICKS"),
              sym["AS_OUT"]: ("out", "AOUT_TICKS"), sym["AS_WAIT"]: ("wait", "AENGINE_TICKS"),
-             sym["AS_SEED"]: ("sow", "ASOW_TICKS")}
+             sym["AS_SEED"]: ("sow", "ASOW_TICKS"), sym["AS_TOOL"]: ("a tool begun", "ATOOL_TICKS"),
+             sym["AS_CUT"]: ("a row cut", "ACUT_TICKS"),
+             sym["AS_FEED"]: ("a row fed", "AFEED_TICKS"), sym["AS_BACK"]: ("fed rows back", "ABACK_TICKS"),
+             sym["AS_SHAKE"]: ("a row shaken", "ASHAKE_TICKS")}
     jobs = []
     for k, (name, ticks) in names.items():
         if k not in longest:
