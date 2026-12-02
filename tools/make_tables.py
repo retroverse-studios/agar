@@ -126,7 +126,8 @@ def arena_engine_tables():
     the 11 chance tables of 128 bytes, the masks, and the attacks' and age's
     tables' addresses; and of arena_jobs_tables.inc, for the slice that does
     the rest: the spread's tables' addresses, the masks again, and the two
-    tables the sowing reads."""
+    tables the sowing reads; and of arena_tools_tables.inc, for the tools and
+    the console: the masks, 1 in 2's table and the coin, again."""
     import arena_cart as ac
     shut = mm.jar_mask(W, False)
     masks = [0]
@@ -162,8 +163,11 @@ def arena_engine_tables():
     jobs.append("ASprHi\n        .byte " + ", ".join(f">AC{n}" for n in ac.SPREAD) + "\n")
     jobs.append("\n; The two tables the sowing reads, 1 in 2 and 1 in 4, as AC64 and AC32.\n")
     jobs.append("AS64\n" + byte_lines(ac.TABLE[64]) + "AS32\n" + byte_lines(ac.TABLE[32]))
-    jobs.append("\n; The coin again, for FEED.\nATCoin\n" + byte_lines(ac.COIN))
-    return "".join(rows), "".join(jobs)
+    tools = [head, "\n; The masks again, and their places, for the tools.\nATMaskAt\n" + byte_lines(at),
+             "ATMasks\n" + mask_bytes,
+             "\n; 1 in 2's table again, for SHAKE's slides, and the coin, for FEED.\n",
+             "ATS64\n" + byte_lines(ac.TABLE[64]), "ATCoin\n" + byte_lines(ac.COIN)]
+    return "".join(rows), "".join(jobs), "".join(tools)
 
 
 def arena_tables():
@@ -350,11 +354,13 @@ def main():
         f.write(mites_tables())
     with open(os.path.join(out, "engine_tables.inc"), "w") as f:
         f.write(engine_tables())
-    rows_text, jobs_text = arena_engine_tables()
+    rows_text, jobs_text, tools_text = arena_engine_tables()
     with open(os.path.join(out, "arena_rows_tables.inc"), "w") as f:
         f.write(rows_text)
     with open(os.path.join(out, "arena_jobs_tables.inc"), "w") as f:
         f.write(jobs_text)
+    with open(os.path.join(out, "arena_tools_tables.inc"), "w") as f:
+        f.write(tools_text)
     with open(os.path.join(out, "arena_tables.inc"), "w") as f:
         f.write(arena_tables())
     rows = card_rows()

@@ -11,7 +11,7 @@ DASM_INC := $(shell dirname $$(dirname $$(readlink -f $$(which dasm))))/machines
 PY       := PYTHONDONTWRITEBYTECODE=1 python3
 SRC      := $(wildcard src/*.asm src/*.inc src/rooms/*.inc $(KIT)/src/*.inc)
 KITGEN   := $(GEN)/font.inc $(GEN)/dither.inc $(GEN)/squares.inc
-OURGEN   := $(GEN)/jar_tables.inc $(GEN)/engine_tables.inc $(GEN)/care_tables.inc $(GEN)/mites_tables.inc $(GEN)/card.inc $(GEN)/shelf_tables.inc $(GEN)/arena_rows_tables.inc $(GEN)/arena_jobs_tables.inc $(GEN)/arena_tables.inc
+OURGEN   := $(GEN)/jar_tables.inc $(GEN)/engine_tables.inc $(GEN)/care_tables.inc $(GEN)/mites_tables.inc $(GEN)/card.inc $(GEN)/shelf_tables.inc $(GEN)/arena_rows_tables.inc $(GEN)/arena_jobs_tables.inc $(GEN)/arena_tools_tables.inc $(GEN)/arena_tables.inc
 DASM      = dasm src/main.asm -Isrc -I$(KIT)/src -I$(GEN) -I$(DASM_INC) -f3 -v0
 
 all: $(ROM)
@@ -27,7 +27,7 @@ $(GEN)/squares.inc: $(KIT)/tools/make_squares.py
 	$(PY) $(KIT)/tools/make_squares.py $@
 $(GEN)/jar_tables.inc: tools/make_tables.py sims/moss_model.py sims/mites_model.py sims/arena_cart.py
 	$(PY) tools/make_tables.py $(GEN)
-$(GEN)/card.inc $(GEN)/engine_tables.inc $(GEN)/care_tables.inc $(GEN)/mites_tables.inc $(GEN)/shelf_tables.inc $(GEN)/arena_rows_tables.inc $(GEN)/arena_jobs_tables.inc $(GEN)/arena_tables.inc: $(GEN)/jar_tables.inc
+$(GEN)/card.inc $(GEN)/engine_tables.inc $(GEN)/care_tables.inc $(GEN)/mites_tables.inc $(GEN)/shelf_tables.inc $(GEN)/arena_rows_tables.inc $(GEN)/arena_jobs_tables.inc $(GEN)/arena_tools_tables.inc $(GEN)/arena_tables.inc: $(GEN)/jar_tables.inc
 
 # The ROM must be exactly 32K: 16 slices of 2K.
 define CHECK_SIZE

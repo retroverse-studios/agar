@@ -19,6 +19,7 @@ SL_SHELF        = 7             ; the shelf, room 0
 SL_ARENA        = 8             ; the arena, room 3
 SL_ARENGINE     = 9             ; the arena's engine: half a row at a time, and the chances
 SL_ARJOBS       = 10            ; and its other jobs
+SL_ARTOOLS      = 11            ; and the tools and the console's play
 SL_MENU         = SL_JAR        ; the kit's name for room 0's slice
 
         include "kit_defs.inc"
@@ -109,9 +110,16 @@ ZPEND   = JARZP_END             ; for the tests' stack check
         ECHO "slice 10, the arena's other jobs:", [$F800 - *]d, "bytes free"
     ENDIF
 
-; The empty slices, up to the fixed one.
-        org 11 * $800
+        org SL_ARTOOLS * $800
         rorg $F000
-        ds (SLICES - 12) * $800, $FF
+    IFNCONST TESTCARD
+        include "rooms/arena_tools.inc"
+        ECHO "slice 11, the arena's tools and the console:", [$F800 - *]d, "bytes free"
+    ENDIF
+
+; The empty slices, up to the fixed one.
+        org 12 * $800
+        rorg $F000
+        ds (SLICES - 13) * $800, $FF
 
         include "kit_fixed.inc"

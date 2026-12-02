@@ -38,7 +38,7 @@ class Cart:
         self.events, self.longest = [], {}
         m, sym = self.lab.m, self.lab.sym
         step, began = m.step, []
-        engine = (sym["SL_ARENGINE"], sym["SL_ARJOBS"])
+        engine = (sym["SL_ARENGINE"], sym["SL_ARJOBS"], sym["SL_ARTOOLS"])
         row = [None]                            # when ARow began, until its first byte is done
 
         def planes():
@@ -49,7 +49,7 @@ class Cart:
             where = m.e3slice if m.e3bank is None else None
             if where in engine and m.pc == 0xF000:
                 stage = self.z("astage")
-                if stage == sym["AS_BEGIN"] and not any(k == "sown" for k, _ in self.events):
+                if stage in (sym["AS_BEGIN"], sym["AS_TOOL"]) and not any(k == "sown" for k, _ in self.events):
                     a, b = planes()
                     self.events.append(("sown", dict(a=a, b=b, seed=self.z("anoise"),
                                                      lamps=bool(self.z("astrA", 1) & 0x40),
@@ -66,10 +66,17 @@ class Cart:
                 a, b = planes()
                 self.events.append(("generation", dict(a=a, b=b, frame=self.lab.n, noise=self.z("anoise"),
                                                        charges=[self.z("acharge"), self.z("acharge", 1)])))
-            elif where == sym["SL_ARJOBS"] and m.pc == sym["AUsed"]:
+            elif where == sym["SL_ARTOOLS"] and m.pc == sym["AUsed"]:
                 a, b = planes()
-                self.events.append(("used", dict(a=a, b=b, tool=TOOL_NAMES[(self.z("atool") >> 4) & 3],
-                                                 x=self.z("curx"), y=self.z("cury"))))
+                tool = self.z("atool")
+                s = 1 if tool & 0x40 else 0
+                self.events.append(("used", dict(a=a, b=b, s=s, tool=TOOL_NAMES[(tool >> (2 if s else 4)) & 3],
+                                                 x=self.z("hA"), y=self.z("hA", 1))))
+            elif where == sym["SL_ARTOOLS"] and m.pc == sym["AAiDone"]:
+                tool = self.z("atool")
+                chose = TOOL_NAMES[(tool >> 2) & 3] if tool & 0x40 else None
+                self.events.append(("console", dict(lamp=self.z("lampb"), tool=chose,
+                                                    x=self.z("hA"), y=self.z("hA", 1))))
             step()
             if began and m.sp > began[-1][2]:
                 stage, clk, _ = began.pop()
@@ -184,17 +191,36 @@ def follow(cart, gens=None, length=0, limit=20000, play=None):
             if model is None:
                 return "a generation before the jar was sown", seen
             if kind == "used":
-                done = model.use(0, got["tool"], got["x"], got["y"])
-                seen.setdefault("used", []).append((got["tool"], got["x"], got["y"]))
+                if got["s"] == 0:               # the player's: the rule book does it now
+                    done = model.use(0, got["tool"], got["x"], got["y"])
+                    seen.setdefault("used", []).append((got["tool"], got["x"], got["y"]))
+                else:                           # the console's: done in its play, below
+                    done = True
+                    seen.setdefault("console", []).append((model.step_no, got["tool"], got["x"], got["y"]))
                 wrong = compare(got, model) if done else "the rule book has no charge for it"
                 if wrong:
-                    return f"{got['tool']} at {got['x']},{got['y']} after generation {model.step_no}: " + wrong, seen
+                    who = "the console's " if got["s"] else ""
+                    return f"{who}{got['tool']} at {got['x']},{got['y']} after generation {model.step_no}: " + wrong, seen
+                continue
+            if kind == "console":
+                before = len(model.log)
+                model.console_play(1, length)
+                want = model.log[before:]
+                want = (want[0][2], want[0][3], want[0][4]) if want else None
+                have = (got["tool"], got["x"], got["y"]) if got["tool"] else None
+                if have and have[0] == "shake":
+                    have = ("shake", 0, 0)
+                if model.lamps[1] != got["lamp"] or have != want:
+                    return (f"the console's play after generation {model.step_no}: lamp {got['lamp']} and {have}, "
+                            f"the rule book's lamp {model.lamps[1]} and {want}"), seen
                 continue
             if kind == "begin":
                 if model.lamps is None:
                     return "no lamps in the match", seen
-                model.lamps = list(got["lamps"])
-                if not seen["lamps"] or seen["lamps"][-1] != got["lamps"]:
+                if got["lamps"][1] != model.lamps[1]:
+                    return f"B's lamp {got['lamps'][1]} as generation {model.step_no + 1} begins, the rule book's {model.lamps[1]}", seen
+                model.lamps[0] = got["lamps"][0]
+                if not seen["lamps"] or seen["lamps"][-1][0] != got["lamps"][0]:
                     seen["lamps"].append(got["lamps"])
                 continue
             model.step()
@@ -376,8 +402,9 @@ def checks(scale):
              "row": ("row's first byte", "AROW_TICKS"), "byte": ("each byte", "ABYTE_TICKS"),
              sym["AS_OUT"]: ("out", "AOUT_TICKS"), sym["AS_WAIT"]: ("wait", "AENGINE_TICKS"),
              sym["AS_SEED"]: ("sow", "ASOW_TICKS"), sym["AS_TOOL"]: ("a tool begun", "ATOOL_TICKS"),
-             sym["AS_CUT"]: ("a row cut", "ACUT_TICKS"),
-             sym["AS_FEED"]: ("a row fed", "AFEED_TICKS"), sym["AS_BACK"]: ("fed rows back", "ABACK_TICKS"),
+             sym["AS_CUT"]: ("a row cut", "ACUT_TICKS"), sym["AS_FEED2"]: ("the rest of a fed row", "AFEED2_TICKS"),
+             sym["AS_AI"]: ("the console's play", "AAI_TICKS"),
+             sym["AS_BACK"]: ("fed rows back", "ABACK_TICKS"),
              sym["AS_SHAKE"]: ("a row shaken", "ASHAKE_TICKS")}
     jobs = []
     for k, (name, ticks) in names.items():

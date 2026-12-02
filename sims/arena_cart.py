@@ -118,6 +118,7 @@ class Arena:
         self.uses = 0
         self.log = []
         self.history = [self.counts()]
+        self.noted = self.front()
 
     def counts(self):
         return [sum(v.bit_count() for v in self.a), sum(v.bit_count() for v in self.b)]
@@ -158,6 +159,7 @@ class Arena:
             na[y] = (keep_a | new_a | (fall_b if A["kind"] == MITE else 0)) & FULL
             nb[y] = (keep_b | new_b | (fall_a if B["kind"] == MITE else 0)) & FULL
         self.a, self.b = na, nb
+        self.noted = self.front()
         self.step_no += 1
         self.noise = (self.noise + NOISE_STEP) & 255
         if self.charges:
@@ -219,59 +221,55 @@ class Arena:
         self.history[-1] = self.counts()
         return True
 
-    # ---- the console's play: as sims/arena_model.js's consolePlay
+    # ---- the console's play, as the cartridge plays it (src/rooms/arena_tools.inc)
+    def front(self):
+        """B's first row from the top and A's last row: where the strains meet,
+        as the cartridge notes them while it works the rows out. None if a
+        strain has nothing."""
+        top_b = next((y for y in range(ROWS) if self.b[y]), None)
+        bot_a = next((y for y in reversed(range(ROWS)) if self.a[y]), None)
+        return top_b, bot_a
+
+    def first_x(self, plane, y):
+        """The leftmost cell of a row, or None."""
+        v = plane[y]
+        return W - v.bit_length() if v else None
+
     def console_play(self, s, length):
+        """Between generations, after the player's tool. The lamp goes halfway
+        between B's first row and A's last, as the generation just shown
+        has them (self.noted, set at the step, before any tool). Every 8
+        generations, one tool: SHAKE if squeezed into its last 17 rows with a
+        third of the match gone, else CUT just on the other strain's side of
+        the front, else FEED at its own front, each at the leftmost cell of
+        that row."""
         if self.lamps is None:
             return
-        mine, theirs = self.planes(s)
-        own = [v.bit_count() for v in mine]
-        foe = [v.bit_count() for v in theirs]
-
-        def near(arr, y):
-            return sum(arr[y + d] for d in range(-2, 3) if 0 <= y + d < ROWS)
-
-        best, best_y = -1, -1
-        for y in range(ROWS):
-            v = min(near(own, y), near(foe, y))
-            if v > best:
-                best, best_y = v, y
-        if best <= 0:
-            n = sum(own)
-            best_y = round(sum(c * y for y, c in enumerate(own)) / n) if n else -1
-        if best_y >= 0:
-            self.set_lamp(s, best_y)
+        top_b, bot_a = self.noted
+        if top_b is None or bot_a is None:
+            return
+        meet = (top_b + bot_a) // 2
+        self.lamps[s] = max(0, min(ROWS - LAMP_H, meet - LAMP_H // 2))
         if (self.step_no + 4 * s) % 8:
             return
         c = self.charges[s]
-        if c["shake"] and self.step_no > length / 3 and sum(own) < 0.6 * sum(foe):
+        mine, theirs = self.planes(s)
+        third = length // 3 if length else 100
+        losing = meet >= ROWS - 17 if s else meet <= 16
+        if c["shake"] and self.step_no >= third and losing:
             self.use(s, "shake")
             return
-        bit = lambda plane, x, y: 0 <= x < W and 0 <= y < ROWS and (plane[y] >> (W - 1 - x)) & 1
         if c["cut"]:
-            top, where = 0, None
-            for y in range(1, ROWS - 1):
-                for x in range(1, W - 1):
-                    them = sum(bit(theirs, x + dx, y + dy) for dy in (-1, 0, 1) for dx in (-1, 0, 1))
-                    if them > top and any(bit(mine, x + dx, y + dy) for dy in range(-2, 3) for dx in range(-2, 3)):
-                        top, where = them, (x, y)
-            if top >= 6:
-                self.use(s, "cut", *where)
+            row = bot_a if s else top_b
+            x = self.first_x(theirs, row)
+            if x is not None:
+                self.use(s, "cut", x, max(0, min(ROWS - 1, row - 1 if s else row + 1)))
                 return
         if c["feed"]:
-            top, where = 0, None
-            for y in range(self.lamps[s] + 2, self.lamps[s] + LAMP_H - 2, 2):
-                for x in range(2, W - 2, 2):
-                    empty = us = 0
-                    for dy in range(-2, 3):
-                        for dx in range(-2, 3):
-                            if bit(mine, x + dx, y + dy):
-                                us += 1
-                            elif not bit(theirs, x + dx, y + dy) and (MASK[y + dy] >> (W - 1 - x - dx)) & 1:
-                                empty += 1
-                    if us and empty > top:
-                        top, where = empty, (x, y)
-            if top >= 12:
-                self.use(s, "feed", *where)
+            row = top_b if s else bot_a
+            x = self.first_x(mine, row)
+            if x is not None:
+                self.use(s, "feed", x, row)
 
 
 def verdict(arena, length):

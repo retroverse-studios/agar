@@ -13,7 +13,7 @@ Written 2026-11-30, with the first three stages built. Brought up to date 2026-1
 | M4 | Moss and mites on the cartridge: `sims/mites_model.py` is the rule, `src/rooms/mites.inc` the engine, with every tool | Built and checked. About 1.3 generations a second left alone, against Life's 4 |
 | M5 | The shelf: choose a culture off a shelf and pour it into the jar, a short scene, then watch. Experiment settings: length and time lapse | Built and checked. Half the rows is not built: open item M |
 | M6 | Breed and battle in the browser: `sims/arena.html`, with its rules in `sims/arena_model.js`. Lamps and tools added the same day | Built and checked, 2026-12-01. Not played yet |
-| M7 | The arena on the cartridge, two strains, with the lamps and the tools (decisions 41 to 44) | Under way. The engine is built and checked, 2026-12-01: a match between two wild strains, from the third bottle on the shelf. Its length and time lapse, A's lamp and the cursor, and the tools, 2026-12-02 |
+| M7 | The arena on the cartridge, two strains, with the lamps and the tools (decisions 41 to 44) | Under way. The engine is built and checked, 2026-12-01: a match between two wild strains, from the third bottle on the shelf. Its length and time lapse, A's lamp and the cursor, the tools, and the console's play, 2026-12-02 |
 | M8 | The lab on the cartridge: wild samples, the shelf, crossing, codes | |
 | M9 | Sound, a title, the manual | The landing page and the browser player were built early, on 2026-12-01, with version 0.5 |
 
@@ -32,7 +32,7 @@ On 2026-12-01 Michael chose breed and battle (`decisions.md`, 34 and 35), which 
 | The cursor | The ball, as the jar's. One person plays; a second cursor waits on open item S |
 | The tools | FEED, CUT and SHAKE as jobs between generations, as the care's water and trimming are |
 
-Steps: the engine and the sowing, held to the rule book generation by generation (done); its speed, a length and time lapse (done); the lamps and the cursor (done); the tools (done); then the console's play; then the words and the end of a match.
+Steps: the engine and the sowing, held to the rule book generation by generation (done); its speed, a length and time lapse (done); the lamps and the cursor (done); the tools (done); the console's play (done); then the words and the end of a match.
 
 **As built.** The arena is room 3. Its start and work are a few bytes in the jar's slice (`ArenaInit`, `ArenaWork` in `jar.inc`), which call its own slices with `JarCall`, so that the call comes back to a slice that knows where to go next:
 
@@ -40,13 +40,16 @@ Steps: the engine and the sowing, held to the rule book generation by generation
 | --- | --- | --- |
 | 8 | The room: a match begun, two wild strains drawn, the jar made, the stick, the cursor, A's lamp and the strip of tools, RESET and time lapse, the second line of words, the TIA each frame (`arena.inc`) | 658 bytes |
 | 9 | A row of the next generation, a byte at a time, and the 11 chance tables (`arena_engine.inc`) | 140 bytes |
-| 10 | The engine's other jobs: sowing, a generation begun, a row set up, a row written out, the generation shown and the end of a match, the charges, and the tools (`arena_jobs.inc`) | 203 bytes |
+| 10 | The engine's other jobs: sowing, a generation begun, a row set up, a row written out and its place in the front, the generation shown and the end of a match, the charges (`arena_jobs.inc`) | 1,031 bytes |
+| 11 | Between generations: the tools, for either player, the console's play, and B's lamp painted (`arena_tools.inc`) | 378 bytes |
 
 A row is three jobs: set up (its masks, its place in the tables, and the spread's pointers, by the lamps), the bytes, then out. The bytes' job works out byte after byte while there is time for one more, and is called again where it left off. The attacks' and age's pointers are pairs of the kit's scratch, which the kernel and the text use between frames, so the bytes' job sets them each time it is called (decision 48).
 
 **Lamps and the cursor.** Every match has lamps (bit 6 of A's second byte). The stick moves the cursor, the ball, which shows eight frames in sixteen; held, it repeats as the jar's does. Fire held brings A's lamp to it: `light`, the band's top row, is the cursor's row less 10, kept between 0 and 42. The picture follows a row at a time (`lshown`), painting two rows of the background in both banks each step. The engine copies `light` to `alamp` when a generation begins and uses that, so a lamp moved in the middle of a generation counts from the next (decision 50). B's lamp stays over B's home until the console's play moves it. No cursor, and no lamp moving, in time lapse or after the end.
 
-**Tools.** Down past the floor takes the cursor into the strip of tools on the second line: `*LAMP  FEED3 CUT 2 SHAKE`, the mark on the tool in hand, `>` while choosing. Left and right choose, up goes back. With FEED, CUT or SHAKE in hand, fire asks for a use (`AT_PEND` in `atool`) if there is a charge, and the cursor stays where it is, lit, until the generation ends. Then a stage between generations (`AS_TOOL`) does it, a row a job: CUT clears its rows of both planes; FEED works each row into the bank not on the screen and then copies them back; SHAKE writes every row into the other bank and then shows it (decisions 52 to 54). The charges are a byte a player (`acharge`): FEED in bits 0 to 2, CUT in 3 and 4, SHAKE in 5. Every 50 generations FEED gains one and every 100 CUT does, for both players, as the rule book. B's charges are kept but unused until the console plays.
+**Tools.** Down past the floor takes the cursor into the strip of tools on the second line: `*LAMP  FEED3 CUT 2 SHAKE`, the mark on the tool in hand, `>` while choosing. Left and right choose, up goes back. With FEED, CUT or SHAKE in hand, fire asks for a use (`AT_PEND` in `atool`) if there is a charge, and the cursor stays where it is, lit, until the generation ends. Then a stage between generations (`AS_TOOL`) does it, a row a job: CUT clears its rows of both planes; FEED works each row into the bank not on the screen and then copies them back; SHAKE writes every row into the other bank and then shows it (decisions 52 to 54). The charges are a byte a player (`acharge`): FEED in bits 0 to 2, CUT in 3 and 4, SHAKE in 5. Every 50 generations FEED gains one and every 100 CUT does, for both players, as the rule book.
+
+**The console.** The console plays B (decision 56). As the engine writes each new row out it notes B's first row and A's last (`aai`, `aai+1`): the front. Between generations, after the player's tool, B's lamp goes halfway between them, and every 8 generations, when the count is 4 more than a multiple of 8, it may use one tool: SHAKE if B is squeezed into its last 17 rows and a third of the match is gone, else CUT just above A's last row at A's leftmost cell there, else FEED at B's first row at B's leftmost cell there. B's lamp is painted into the picture where it moved, a row at a time, and then B's tool is used by the same jobs as the player's. Between two generations, then: the player's tool, the console's play, B's lamp painted, the console's tool.
 
 The room's own routines go at most two calls deep below `ArenaEntry`: one more and the stack reaches `culture`, at $F4. Time lapse's kernel writes the engine's loop out for the same reason.
 
@@ -54,7 +57,7 @@ The room's own routines go at most two calls deep below `ArenaEntry`: one more a
 
 The arena's variables are 65 bytes, laid over the jar's from `tool` to the byte before `culture` (`arena_zp.inc`). The first 22 bytes of the jar's, which the kernel and the row routines use, stay where they are.
 
-`tests/test_arena.py` pours the third bottle six times, reads the strains and the seed from the cartridge, and holds both planes to `sims/arena_cart.py` after every generation. Three matches are watched; in the fourth the stick and fire move A's lamp twice, and the picture's lamps and the cursor's blinking are checked; in the fifth a bot takes FEED, CUT and SHAKE from the strip and uses them, each held to the rule book's use cell for cell, with the charges every generation; the sixth is in time lapse for 100 generations, followed to its end, with a look, the words, and RESET. Measured: 0.97 generations a second watching, 2.69 in time lapse with the lamps on (2.86 without). A match of 300 generations takes about 5 minutes watching, under 2 in time lapse.
+`tests/test_arena.py` pours the third bottle six times, reads the strains and the seed from the cartridge, and holds both planes to `sims/arena_cart.py` after every generation. Three matches are watched; in the fourth the stick and fire move A's lamp twice, and the picture's lamps and the cursor's blinking are checked; in the fifth a bot takes FEED, CUT and SHAKE from the strip and uses them, each held to the rule book's use cell for cell, with the charges every generation; the sixth is in time lapse for 100 generations, followed to its end, with a look, the words, and RESET. In every match the console's play, B's lamp and its choice of tool, is held to the rule book's after every generation, and its uses cell for cell. Measured: 0.95 generations a second watching, 2.49 in time lapse, with the console playing. A match of 300 generations takes about 5 minutes watching, under 2 in time lapse.
 
 ## The cartridge
 
@@ -70,8 +73,8 @@ The arena's variables are 65 bytes, laid over the jar's from `tool` to the byte 
 | 5 | Moss and mites | A few bytes, inside the gap before its tables |
 | 6 | The test card, in that build only | |
 | 7 | The shelf | 828 bytes |
-| 8 to 10 | The arena: see "The arena on the cartridge" | |
-| 11 to 14 | Empty | 2K each |
+| 8 to 11 | The arena: see "The arena on the cartridge" | |
+| 12 to 14 | Empty | 2K each |
 | 15 | The kit's fixed slice, with the jar's kernel and RAM routines | 0 bytes |
 
 Zero page: the room uses all 86 of its bytes, `culture` takes one of the stack's (decision 27), and the shelf's settings, the generation count and the pour take the high bytes of the kit's multiply pointers (decision 30). The fixed slice is full. Anything more for it has to free bytes first.

@@ -490,6 +490,8 @@ ArenaStart
         lda #AC_START           ; the tools' charges
         sta acharge
         sta acharge+1
+        lda #$FF                ; no front yet: the sowing finds it
+        sta aai
         lda lab                 ; a new match
         and #$FF-LAB_DONE
         sta lab
