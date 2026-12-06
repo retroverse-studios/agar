@@ -14,7 +14,7 @@ Written 2026-11-30, with the first three stages built. Brought up to date 2026-1
 | M5 | The shelf: choose a culture off a shelf and pour it into the jar, a short scene, then watch. Experiment settings: length and time lapse | Built and checked. Half the rows is not built: open item M |
 | M6 | Breed and battle in the browser: `sims/arena.html`, with its rules in `sims/arena_model.js`. Lamps and tools added the same day | Built and checked, 2026-12-01. Not played yet |
 | M7 | The arena on the cartridge, two strains, with the lamps and the tools (decisions 41 to 44) | Under way. The engine is built and checked, 2026-12-01: a match between two wild strains, from the third bottle on the shelf. Its length and time lapse, A's lamp and the cursor, the tools, the console's play, and the words and the end of a match, 2026-12-02. Every step of the plan is built |
-| M8 | The lab on the cartridge: wild samples, the shelf, crossing, codes | |
+| M8 | The lab on the cartridge: wild samples, the shelf, crossing, codes. One player: against the console, or against your own (decision 59) | Under way, 2026-12-02. The lab's rule book is built and checked; the lab's room, its picture, its words, WILD, MATE and the bench, POUR and CODE are built and checked |
 | M9 | Sound, a title, the manual | The landing page and the browser player were built early, on 2026-12-01, with version 0.5 |
 
 On 2026-12-01 Michael chose breed and battle (`decisions.md`, 34 and 35), which replaced red against blue, rock, paper, scissors and the creature challenges as stages. Before that, Michael agreed this order on 2026-11-30: a bench of cultures, then mad science. The moss jar's own extras, kinds of Life and spore codes, wait. `sims/lab.html` is where each culture's rules are tried first.
@@ -61,6 +61,29 @@ The arena's variables are 65 bytes, laid over the jar's from `tool` to the byte 
 
 `tests/test_arena.py` pours the third bottle seven times, reads the strains and the seed from the cartridge, and holds both planes to `sims/arena_cart.py` after every generation. Three matches are watched; in the fourth the stick and fire move A's lamp twice, and the picture's lamps and the cursor's blinking are checked; in the fifth a bot takes FEED, CUT and SHAKE from the strip and uses them, each held to the rule book's use cell for cell, with the charges every generation; the sixth is in time lapse for 100 generations, followed to its end, with a look, the words, and RESET. In every match the console's play, B's lamp and its choice of tool, is held to the rule book's after every generation, and its uses cell for cell. The fifth checks the strains' line; the sixth's end words are held to the rule book's verdict and counts; in a seventh the test wipes B out of the jar's RAM to see the last strain left win. Measured: 0.95 generations a second watching, 2.49 in time lapse, with the console playing. A match of 300 generations takes about 5 minutes watching, under 2 in time lapse.
 
+## The lab on the cartridge (M8)
+
+`sims/lab_cart.py` is the rule book: the dice, a wild sample, a cross and the codes, as the cartridge works them. `sims/test_lab_cart.py` checks it: every strain's code reads back and matches the browser's, every code with a character changed is refused, children are legal, and a trait mutates about 1 in 8 and the kind flips about 1 in 16.
+
+The dice are the arena's eight-bit shift register, stepped eight times a roll, with the frame counter mixed in each time the player acts. One step a roll left two wild samples in a row alike a quarter of the time; eight match true dice (decision 61).
+
+| Part | Plan |
+| --- | --- |
+| The room | The arena's room, room 3, is the lab or a match. The arena bottle opens the lab; GO starts a match; after it, fire goes back to the lab. The fixed slice has no room for another room, and the two never run at once, so they share the room's zero page. The lab's code is slice 12 |
+| The shelf | Six tubes and a bench of three children, kept in RAM bank 3, which outlasts the room starting again. A tube is three bytes: the strain's two, as the arena keeps them, and how many times it was bred. A row of the bank holds the samples left, the dice, and the fight asked for |
+| The picture | Each tube is a byte of the jar's row, eight cells: glass at either side and the four traits as bars of 2 to 10 rows. A cell strain's bars are in both planes, a mite's in the second only, so mites look as they do in the arena. The tube under the cursor is lifted, parents wear a cap. The bench is a second row below |
+| The words | The first line, the tube under the cursor: `CELL 3243  7KQ2M BRED  2`, `WILD` for a strain never bred, or `EMPTY: 4 WILD LEFT`. The second, a strip of tools as the jar's: `*WILD MATE POUR CODE GO` |
+| The tools | WILD on an empty tube: a wild sample, while any are left. MATE on a tube marks it with a cap, or unmarks it; MATE on a second crosses them, the first marked as the rule book's `a`, and three children wait on the bench, replacing any there. Fire on a child, whatever is in hand, keeps it in the first empty tube, and the children after it move up the bench; with the shelf full, nothing. POUR empties a tube at once, and takes a parent's cap with it. CODE on an empty tube: type a code, starting at 22222, under it a `^` at the character the stick is on; up and down change it, held they repeat, left and right move, and left from the first gives up. Fire: if the code is a strain's, the strain is in the tube; if not, `NOT RIGHT`, and typing goes on. GO on a tube, then GO on it again: a match against the console's wild strain. GO on a tube, then on another: a match between your two, the console playing the second |
+| After a match | One more wild sample (decision 38), and fire goes back to the lab |
+
+Steps: the rule book (done); the lab's room, picture, words and WILD (done); MATE and the bench (done); POUR and CODE (done); GO and the way back.
+
+Room 3's work goes to the slice `aroom` names, the lab's or the arena's (decision 63). The shelf clears it, so the arena bottle opens the lab; a match asked for sets it to the arena's, and RESET in a match starts the same match again. The arena reads its two strains from bank 3's fight row, and a strain of 0 there is a wild one, which is how `tests/test_arena.py` asks for its matches until GO is built.
+
+The lab's variables are 63 bytes, laid over the arena's, and a code being typed borrows six of the jar's that the lab has no use for (decision 67). Its words are slice 13: slice 12 had no room for MATE. The jar's slice calls slice 13 when the lab's work leaves carry set, as it calls the arena engine's slices: the lab's open stage, LS_OPEN, is 16, one past the engine's, with its slice in AStageSlice (decision 64). The dice roll from two tables of 16 (decision 65). A cross is six jobs, two a child, so none runs long. Its jobs, measured: a row of tubes 1,825 cycles with all six full, 2,011 with its wall while the picture is made, the first line built with its code 1,906, WILD 1,269, a part of a cross up to 1,651, a code typed read 820, and written again and compared 1,770 (decision 68). The picture is made in about half a second, and the cursor's tube lifts within eight frames.
+
+`tests/test_lab.py` opens the lab from a switched-on console: a new shelf, saved to bank 3; four WILDs, each held to the rule book's wild() from the cartridge's dice, then a fifth with none left; WILD on a full tube; the strip; MATE's cap on and off; a cross, held child for child to the rule book's cross() from the cartridge's dice; two children kept, and a third with the shelf full; a second cross replacing the bench; POUR on a tube and on a parent; CODE: a code that can be no strain's, one with a character wrong, both refused, then put right and kept, and giving up; SELECT and back, to find the shelf and bench kept. Then it writes a full shelf with a bench into bank 3, bred up to 15 times, checks each tube's line and code against the rule book's encode() and the cursor between the shelf and the bench, and crosses a dozen pairs, each held to the rule book. Every time, the picture in both banks and planes is held to a model of the tubes, row for row.
+
 ## The cartridge
 
 3E, 32K, NTSC, documented opcodes only. Built on a copy of the lab kit in `kit/`, which is never edited here.
@@ -76,7 +99,9 @@ The arena's variables are 65 bytes, laid over the jar's from `tool` to the byte 
 | 6 | The test card, in that build only | |
 | 7 | The shelf | 828 bytes |
 | 8 to 11 | The arena: see "The arena on the cartridge" | |
-| 12 to 14 | Empty | 2K each |
+| 12 | The lab (M8) | 67 bytes |
+| 13 | The lab's words, and reading a code | 1,070 bytes |
+| 14 | Empty | 2K |
 | 15 | The kit's fixed slice, with the jar's kernel and RAM routines | 0 bytes |
 
 Zero page: the room uses all 86 of its bytes, `culture` takes one of the stack's (decision 27), and the shelf's settings, the generation count and the pour take the high bytes of the kit's multiply pointers (decision 30). The fixed slice is full. Anything more for it has to free bytes first.

@@ -67,3 +67,5 @@ egenh   = pSH+1         ; generations shown, in decimal, the high two digits. Th
                         ; kit's start leaves $F0 or more here, which no count can be
 egen    = pDL+1         ; and the low two
 pour    = pDH+1         ; the pour under way, P_FALL and so on; 0 none
+aroom   = pour          ; room 3: the slice working it, SL_LAB or SL_ARENA, a match;
+                        ; 0, from the shelf, the lab. The jar's pour is not in room 3

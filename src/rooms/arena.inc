@@ -448,7 +448,8 @@ AWords  lda adirty
         lda #6
         jmp .draw
 
-; A new match: two wild strains, a seed, and the jar to make.
+; A new match: the two strains the lab asked for, or wild ones, a seed, and
+; the jar to make.
         SUBROUTINE
 ArenaStart
         ldx #AENG_END-astage-1  ; every variable of the room's own
@@ -480,10 +481,13 @@ ArenaStart
         bne .d
         lda #1
 .d      sta aspr
+        ldy #LAB_FIGHT          ; the strains the lab asks for, in bank 3
+        lda #RAM_LAB
+        jsr JarGet
         ldx #0
-        jsr AWild
+        jsr AStrain
         ldx #2
-        jsr AWild
+        jsr AStrain
         lda astrA+1             ; a match with lamps
         ora #$40
         sta astrA+1
@@ -505,6 +509,14 @@ ArenaStart
         ldx #AD_LABEL|AD_GENSW|AD_GENH|AD_GENL
 .w      stx adirty              ; time lapse, the count
         clc
+        rts
+
+; Strain X/2 of the match: the lab's, from jr+X, or wild if it is 0.
+AStrain lda jr,x
+        beq AWild
+        sta astrA,x
+        lda jr+1,x
+        sta astrA+1,x
         rts
 
 ; A wild strain into astrA+X: every trait 1, then 8 points, each to a trait

@@ -13,6 +13,9 @@ care_tables.inc the masks again, and the noise that water falls by
 card.inc        a test card: a moss of noise filling the jar, for checking
                 the picture dot for dot
 shelf_tables.inc  the shelf: its bottles, the title and the names
+lab_tables.inc  the lab's dice, eight steps at once: the shift register is
+                linear, so eight steps of a byte are the steps of its low
+                four bits eor those of its high four
 """
 import os
 import sys
@@ -365,11 +368,29 @@ def main():
         f.write(tools_text)
     with open(os.path.join(out, "arena_tables.inc"), "w") as f:
         f.write(arena_tables())
+    with open(os.path.join(out, "lab_tables.inc"), "w") as f:
+        f.write(lab_tables())
     rows = card_rows()
     with open(os.path.join(out, "card.inc"), "w") as f:
         f.write("; Made by tools/make_tables.py. Do not edit.\n")
         f.write("; The test card, six bytes a row, rows 0 to 61, the left byte first.\nCard\n")
         f.write(byte_lines([(r >> (8 * (5 - b))) & 255 for r in rows for b in range(6)]))
+
+
+def lab_tables():
+    """A roll of sims/lab_cart.py's dice, eight steps of the shift register,
+    from two tables of 16: LDiceLo by the low four bits, LDiceHi by the high."""
+    import lab_cart as lc
+
+    def roll(s):
+        return lc.Dice(s).roll() if s else 0      # the steps of 0 are 0: linear
+    lo = [roll(n) for n in range(16)]
+    hi = [roll(n << 4) for n in range(16)]
+    for s in range(1, 256):
+        assert lo[s & 15] ^ hi[s >> 4] == roll(s), "the dice are not linear"
+    return ("; Made by tools/make_tables.py. Do not edit.\n"
+            "; The lab's dice: a roll of s is LDiceLo[s & 15] eor LDiceHi[s >> 4].\n"
+            "LDiceLo\n" + byte_lines(lo) + "LDiceHi\n" + byte_lines(hi))
 
 
 if __name__ == "__main__":

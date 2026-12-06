@@ -20,6 +20,8 @@ SL_ARENA        = 8             ; the arena, room 3
 SL_ARENGINE     = 9             ; the arena's engine: half a row at a time, and the chances
 SL_ARJOBS       = 10            ; and its other jobs
 SL_ARTOOLS      = 11            ; and the tools and the console's play
+SL_LAB          = 12            ; the lab, room 3 when no match is asked for
+SL_LABWORDS     = 13            ; and its words
 SL_MENU         = SL_JAR        ; the kit's name for room 0's slice
 
         include "kit_defs.inc"
@@ -42,6 +44,13 @@ JARZP_END
         include "rooms/arena_zp.inc"
         IF AENG_END > culture
             ECHO "the arena's variables reach `culture`:", [AENG_END - culture]d, "bytes too many"
+            ERR
+        ENDIF
+; The lab's, laid over the arena's (lab_zp.inc).
+        org tool
+        include "rooms/lab_zp.inc"
+        IF LAB_END > culture
+            ECHO "the lab's variables reach `culture`:", [LAB_END - culture]d, "bytes too many"
             ERR
         ENDIF
 ZPEND   = JARZP_END             ; for the tests' stack check
@@ -117,9 +126,23 @@ ZPEND   = JARZP_END             ; for the tests' stack check
         ECHO "slice 11, the arena's tools and the console:", [$F800 - *]d, "bytes free"
     ENDIF
 
-; The empty slices, up to the fixed one.
-        org 12 * $800
+        org SL_LAB * $800
         rorg $F000
-        ds (SLICES - 13) * $800, $FF
+    IFNCONST TESTCARD
+        include "rooms/lab.inc"
+        ECHO "slice 12, the lab:", [$F800 - *]d, "bytes free"
+    ENDIF
+
+        org SL_LABWORDS * $800
+        rorg $F000
+    IFNCONST TESTCARD
+        include "rooms/lab_words.inc"
+        ECHO "slice 13, the lab's words:", [$F800 - *]d, "bytes free"
+    ENDIF
+
+; The empty slice, up to the fixed one.
+        org 14 * $800
+        rorg $F000
+        ds (SLICES - 15) * $800, $FF
 
         include "kit_fixed.inc"

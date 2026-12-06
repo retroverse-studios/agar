@@ -4,7 +4,7 @@
     python3 tests/test_arena.py --long      four times as many generations
 
 The cartridge runs in the cycle-exact 6507, and the third bottle on the
-shelf is poured: a match between two wild strains. The strains and the seed
+shelf is poured, with a match asked for as the lab asks: two wild strains. The strains and the seed
 are read from the cartridge, the rule book plays the same match, and the
 sown jar and then every generation are compared, both planes, cell for cell.
 Three matches are watched; in a fourth the stick and fire move A's lamp,
@@ -30,6 +30,16 @@ def packed(c):
 
 def strain(b0, b1):
     return {"kind": b0 >> 7, "t": [(b0 >> 3) & 7, b0 & 7, (b1 >> 3) & 7, b1 & 7], "gen": 0}
+
+
+def ask_match(lab, a=(0, 0), b=(0, 0)):
+    """A match asked for, as the lab's GO will ask: room 3 to start one, with
+    these strains, two bytes each as the arena keeps them; 0 0 a wild one."""
+    sym = lab.sym
+    lab.m.ram[sym["aroom"] & 0x7F] = sym["SL_ARENA"]
+    ram = lab.m.e3ram[sym["RAM_LAB"]]
+    for c, v in enumerate(a + b):
+        ram[c * 64 + sym["LAB_FIGHT"]] = v
 
 
 class Cart:
@@ -108,6 +118,7 @@ class Cart:
             lab.press("U")
         for _ in range(ARENA_BOTTLE):
             lab.press("R")
+        ask_match(lab)
         lab.press(fire=True)
         for _ in range(600):
             if lab.z("room") in (sym["ROOM_ARENA"], sym["ROOM_LAPSE"]) and not lab.z("clearing") \

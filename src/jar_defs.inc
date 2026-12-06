@@ -145,6 +145,53 @@ AMAKE_TICKS     = 20            ; a row of the picture made
 LAPSE_TIM1      = 127           ; time lapse's kernel: timer ticks for its first 108 lines,
 LAPSE_TIM2      = 18            ; and for the last 16. The kit's timer macros take 127 at most
 
+; The lab (lab.inc, lab_zp.inc), room 3 when no match is asked for. Its shelf
+; is kept in RAM bank 3, a record a row, read and written as the jar's rows
+; are (JarGet, JarPut): six bytes at a row's index.
+RAM_LAB         = 3
+LAB_SLOT        = 1             ; bank 3's rows: the nine slots, tubes then bench, from here
+LAB_STATE       = 10            ; LAB_MAGIC, the samples left, the dice
+LAB_FIGHT       = 11            ; the match asked for: A's two bytes, B's; 0 0 a wild strain
+LAB_MAGIC       = $A6           ; the bank holds a shelf
+START_SAMPLES   = 4             ; wild samples to begin with: sims/lab_cart.py
+LS_LOAD         = 0             ; lstage: the shelf to read from bank 3
+LS_MAKE         = 1             ; the picture being made
+LS_OPEN         = 16            ; the lab open: the words' stage, after the arena engine's 16
+LT_WILD         = 0             ; the tools, in the strip's order: ltool's low bits
+LT_MATE         = 1
+LT_POUR         = 2
+LT_CODE         = 3
+LT_GO           = 4
+LT_STRIP        = $80           ; the cursor is in the strip
+LA_NONE         = 0             ; lact: the action asked for is the tool in hand + 1
+LA_WILD         = 1
+LA_MATE         = 2
+LA_POUR         = 3
+LA_CODE         = 4
+LA_KEEP         = 6             ; fire on a child on the bench, whatever is in hand
+LA_BREED        = $80           ; a cross under way: + 2 x the child + the half done
+LD_T1           = $01           ; ldirty: the first line's halves,
+LD_T2           = $02
+LD_S1           = $04           ; the strip's,
+LD_S2           = $08
+LD_BUILT        = $10           ; and the first line is built in lbuf
+LD_CHECK        = $20           ; a code typed, to be read
+LD_CHECK2       = $40           ; and then written again, to compare
+LD_WRONG        = $80           ; it is not a strain's: NOT RIGHT
+LD_ALL          = LD_T1|LD_T2|LD_S1|LD_S2
+LSHELF_Y        = 10            ; the shelf's tubes' top row
+LBENCH_Y        = 36            ; the bench's
+LTUBE_H         = 12            ; a tube: glass 11 rows, then its bottom
+LCAPS           = 4             ; rows above a tube: lifted 2, a cap, a fighter's mark
+LBENCH_AT       = 1             ; the bench's first child is the row's byte 1
+LACT_TICKS      = 32            ; an action, or a part of a cross: measured up to 1,651
+                                ; cycles; four mutations and the bench saved might take 1,800
+LROW_TICKS      = 32            ; a row of tubes drawn, both banks and planes: six full, 1,825
+LMAKE_TICKS     = 35            ; and with its wall or plank, 2,011
+LBUILD_TICKS    = 33            ; the first line built, with the code, 1,906
+LTEXT_TICKS     = 36            ; half a line, twelve characters
+LCHECK_TICKS    = 33            ; a code typed, read or written again
+
 ; The pour, a scene when a jar starts (pour, in jar_zp.inc).
 P_FALL          = 1             ; a stream falls from the mouth to the floor
 P_FILL          = 2             ; the agar rises from the floor to FILL_TOP

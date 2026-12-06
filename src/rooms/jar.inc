@@ -965,17 +965,21 @@ JarWarmCol   .byte 18, 22
 CultureSlice .byte SL_ENGINE, SL_MITES
 
 ;---------------------------------------------------------------- the arena
-; Room 3's start and work. Its own slices do them (arena.inc, and the engine
-; in arena_engine.inc and arena_jobs.inc), called from here so that JarCall
-; comes back here. In time lapse the arena is in room 2, as the jar is, and
+; Room 3's start and work: the lab's (lab.inc) or a match's. Their own slices
+; do them (arena.inc, and the engine in arena_engine.inc and arena_jobs.inc),
+; called from here so that JarCall comes back here. In time lapse the arena is in room 2, as the jar is, and
 ; room 2's work comes here (JarWork); time lapse's kernel runs the engine.
 ; At the slice's end, after the words' page, where there is room.
     IFNCONST TESTCARD
         SUBROUTINE
 ArenaInit
-        lda #A_INIT
+        lda aroom               ; from the shelf, the lab; else a match again
+        bne .start
+        lda #SL_LAB
+        sta aroom
+.start  lda #A_INIT
 ArenaWork
-        ldx #SL_ARENA
+        ldx aroom               ; the lab's slice, or the arena's
         jsr JarCall             ; carry back: the engine may work
         bcc AEnd
 AEngine TIME_LEFT AENGINE_TICKS ; the engine's jobs, while there is time
@@ -988,4 +992,5 @@ AEngine TIME_LEFT AENGINE_TICKS ; the engine's jobs, while there is time
 AEnd    rts
 AStageSlice .byte SL_ARJOBS, SL_ARJOBS, SL_ARENGINE, SL_ARJOBS, SL_ARJOBS, SL_ARJOBS, SL_ARJOBS, SL_ARJOBS
             .byte SL_ARTOOLS, SL_ARTOOLS, SL_ARTOOLS, SL_ARTOOLS, SL_ARTOOLS, SL_ARTOOLS, SL_ARTOOLS, SL_ARTOOLS
+            .byte SL_LABWORDS   ; LS_OPEN, the lab's words
     ENDIF

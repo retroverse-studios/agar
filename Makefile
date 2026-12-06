@@ -11,7 +11,7 @@ DASM_INC := $(shell dirname $$(dirname $$(readlink -f $$(which dasm))))/machines
 PY       := PYTHONDONTWRITEBYTECODE=1 python3
 SRC      := $(wildcard src/*.asm src/*.inc src/rooms/*.inc $(KIT)/src/*.inc)
 KITGEN   := $(GEN)/font.inc $(GEN)/dither.inc $(GEN)/squares.inc
-OURGEN   := $(GEN)/jar_tables.inc $(GEN)/engine_tables.inc $(GEN)/care_tables.inc $(GEN)/mites_tables.inc $(GEN)/card.inc $(GEN)/shelf_tables.inc $(GEN)/arena_rows_tables.inc $(GEN)/arena_jobs_tables.inc $(GEN)/arena_tools_tables.inc $(GEN)/arena_tables.inc
+OURGEN   := $(GEN)/jar_tables.inc $(GEN)/engine_tables.inc $(GEN)/care_tables.inc $(GEN)/mites_tables.inc $(GEN)/card.inc $(GEN)/shelf_tables.inc $(GEN)/arena_rows_tables.inc $(GEN)/arena_jobs_tables.inc $(GEN)/arena_tools_tables.inc $(GEN)/arena_tables.inc $(GEN)/lab_tables.inc
 DASM      = dasm src/main.asm -Isrc -I$(KIT)/src -I$(GEN) -I$(DASM_INC) -f3 -v0
 
 all: $(ROM)
@@ -25,9 +25,9 @@ $(GEN)/dither.inc: $(KIT)/tools/make_dither.py
 $(GEN)/squares.inc: $(KIT)/tools/make_squares.py
 	@mkdir -p $(GEN)
 	$(PY) $(KIT)/tools/make_squares.py $@
-$(GEN)/jar_tables.inc: tools/make_tables.py sims/moss_model.py sims/mites_model.py sims/arena_cart.py
+$(GEN)/jar_tables.inc: tools/make_tables.py sims/moss_model.py sims/mites_model.py sims/arena_cart.py sims/lab_cart.py
 	$(PY) tools/make_tables.py $(GEN)
-$(GEN)/card.inc $(GEN)/engine_tables.inc $(GEN)/care_tables.inc $(GEN)/mites_tables.inc $(GEN)/shelf_tables.inc $(GEN)/arena_rows_tables.inc $(GEN)/arena_jobs_tables.inc $(GEN)/arena_tools_tables.inc $(GEN)/arena_tables.inc: $(GEN)/jar_tables.inc
+$(GEN)/card.inc $(GEN)/engine_tables.inc $(GEN)/care_tables.inc $(GEN)/mites_tables.inc $(GEN)/shelf_tables.inc $(GEN)/arena_rows_tables.inc $(GEN)/arena_jobs_tables.inc $(GEN)/arena_tools_tables.inc $(GEN)/arena_tables.inc $(GEN)/lab_tables.inc: $(GEN)/jar_tables.inc
 
 # The ROM must be exactly 32K: 16 slices of 2K.
 define CHECK_SIZE
@@ -46,10 +46,12 @@ test: $(ROM) $(CARD)
 	cd sims && $(PY) test_model.py
 	@if command -v node >/dev/null; then node sims/test_arena.js; else echo "SKIPPED: sims/test_arena.js needs Node"; fi
 	cd sims && $(PY) test_arena_cart.py
+	cd sims && $(PY) test_lab_cart.py
 	$(PY) tests/test_jar.py
 	$(PY) tests/test_engine.py
 	$(PY) tests/test_mites.py
 	$(PY) tests/test_arena.py
+	$(PY) tests/test_lab.py
 	$(PY) tests/test_picture.py
 
 run: $(ROM)
