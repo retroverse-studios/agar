@@ -33,7 +33,7 @@ def strain(b0, b1):
 
 
 def ask_match(lab, a=(0, 0), b=(0, 0)):
-    """A match asked for, as the lab's GO will ask: room 3 to start one, with
+    """A match asked for, as the lab's GO asks: room 3 to start one, with
     these strains, two bytes each as the arena keeps them; 0 0 a wild one."""
     sym = lab.sym
     lab.m.ram[sym["aroom"] & 0x7F] = sym["SL_ARENA"]

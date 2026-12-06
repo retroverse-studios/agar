@@ -18,7 +18,11 @@
 ;                       type a code, up and down for the character, left
 ;                       and right to move, left from the first to give up;
 ;                       fire, and if it is a strain's, the strain is in
-;                       the tube (slice 13 reads it)
+;                       the tube (slice 13 reads it). GO on a full tube
+;                       marks it as the first fighter; GO on it again, a
+;                       match against the console's wild strain; on
+;                       another, a match between the two, the console
+;                       playing the second (slice 13 asks for it)
 ;       SELECT          back to the shelf of bottles (the kit does that)
 ;
 ; The picture: each tube is a byte of the jar's row, eight cells: glass at
@@ -68,6 +72,8 @@ LabEntry
         lda jbank
         bmi .make
 .jobs   lda lact                ; an action asked for, or the next part of one
+        beq .rows
+        cmp #LA_GO              ; GO is slice 13's, after the rows
         beq .rows
         TIME_LEFT LACT_TICKS
         bcc .none
@@ -779,7 +785,8 @@ LKeep   ldx #0
         LDIRTY1
         jmp LSaveState
 
-; POUR on a full tube: it is emptied, and unmarked if it was a parent.
+; POUR on a full tube: it is emptied, and unmarked if it was a parent or the
+; first fighter.
         SUBROUTINE
 LPour   ldx lcur
         cpx #BENCH_FIRST
@@ -793,8 +800,11 @@ LPour   ldx lcur
         sta lslots+2,y
         inx
         cpx lpa
-        bne .save
+        bne .go
         sta lpa
+.go     cpx lgo                 ; and a fighter's mark
+        bne .save
+        sta lgo
 .save   ldx lcur
         jsr LSaveSlot
         lda #0

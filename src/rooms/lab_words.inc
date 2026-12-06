@@ -8,7 +8,14 @@
 ; LabEntry is, so DrawStr's own call stays within two. Carry back clear. lbuf holds a line as the screen will, a byte a
 ; column; the strip is drawn only when the first line is done with it.
         SUBROUTINE
-LWords  lda ldirty
+LWords  lda lact
+        cmp #LA_GO              ; GO, asked for by the lab's slice
+        bne .check
+        TIME_LEFT LCHECK_TICKS
+        bcc .out1
+        jsr LGo
+        jmp LWords
+.check  lda ldirty
         and #LD_CHECK
         beq .check2
         TIME_LEFT LCHECK_TICKS  ; a code typed: read into the tube, if it
@@ -133,6 +140,79 @@ LWords  lda ldirty
         jmp .draw
 .out    clc
         rts
+
+; GO on the tube under the cursor, a full tube on the shelf. The first GO
+; marks it as A, the fighter; GO on it again asks for a match against the
+; console's wild strain, and GO on another for a match between the two, the
+; console playing the second. A match asked for: the strains to bank 3's
+; fight row, room 3 to the arena's slice, and the room started again. The
+; dice saved, as at every action's end. The lab's rows are all drawn when
+; this runs, so the mark's are simply asked for.
+        SUBROUTINE
+LGo     lda #LA_NONE
+        sta lact
+        ldx lcur
+        cpx #BENCH_FIRST
+        bcs .state
+        txa
+        asl
+        adc lcur                ; 3 x the tube (carry is clear)
+        tay
+        lda lslots,y
+        beq .state
+        inx                     ; the tube + 1
+        lda lgo
+        bne .fight
+        stx lgo                 ; the first: marked
+        lda #LSHELF_Y-LCAPS
+        sta lrow
+        lda #LSHELF_Y+LTUBE_H-1
+        sta lend
+.state  lda #LAB_MAGIC          ; the samples and the dice to bank 3
+        sta jr
+        lda lsamples
+        sta jr+1
+        lda ldice
+        sta jr+2
+        lda #0
+        sta jr+3
+        sta jr+4
+        sta jr+5
+        ldy #LAB_STATE
+        lda #RAM_LAB
+        jmp JarPut
+.fight  sty t0                  ; B's first byte
+        ldy #5
+        lda #0
+.z      sta jr,y
+        dey
+        bpl .z
+        cpx lgo
+        beq .a                  ; the same tube: B is wild
+        ldy t0
+        lda lslots,y
+        sta jr+2
+        lda lslots+1,y
+        sta jr+3
+.a      ldx lgo                 ; A
+        dex
+        stx t0
+        txa
+        asl
+        adc t0                  ; 3 x A's tube (asl left carry clear)
+        tay
+        lda lslots,y
+        sta jr
+        lda lslots+1,y
+        sta jr+1
+        ldy #LAB_FIGHT
+        lda #RAM_LAB
+        jsr JarPut
+        lda #SL_ARENA           ; room 3 to the arena's slice, started again
+        sta aroom
+        lda #ROOM_ARENA
+        sta nextroom
+        jmp .state
 
 ; The first line, into lbuf: the tube under the cursor. Full:
 ; CELL 3243  7KQ2M BRED  2, its kind, traits, code, and times bred; WILD

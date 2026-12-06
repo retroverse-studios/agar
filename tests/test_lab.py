@@ -48,7 +48,7 @@ class LabCart:
         jobs = {(sym["SL_LAB"], sym["LAct"]): "act", (sym["SL_LAB"], sym["LCells"]): "row",
                 (sym["SL_LAB"], sym["LMakeRow"]): "make", (sym["SL_LABWORDS"], sym["LLine1"]): "build",
                 (sym["SL_LABWORDS"], sym["DrawStr"]): "text", (sym["SL_LABWORDS"], sym["LDecode"]): "decode",
-                (sym["SL_LABWORDS"], sym["LMatch"]): "match"}
+                (sym["SL_LABWORDS"], sym["LMatch"]): "match", (sym["SL_LABWORDS"], sym["LGo"]): "go"}
 
         def watched():
             where = m.e3slice if m.e3bank is None else None
@@ -93,7 +93,8 @@ class LabCart:
     def settle(self, limit=600):
         lab, sym = self.lab, self.lab.sym
         for _ in range(limit):
-            if (lab.z("room") == sym["ROOM_ARENA"] and not lab.z("clearing") and lab.z("lstage") == sym["LS_OPEN"]
+            if (lab.z("room") == sym["ROOM_ARENA"] and not lab.z("clearing") and lab.z("aroom") == sym["SL_LAB"]
+                    and lab.z("lstage") == sym["LS_OPEN"]
                     and lab.z("lact") == 0 and lab.z("lrow") == 0xFF and not lab.z("ldirty") & sym["LD_ALL"]):
                 return True
             lab.frame()
@@ -101,6 +102,25 @@ class LabCart:
 
     def z(self, name, i=0):
         return self.lab.z(name, i)
+
+    def match(self):
+        """After a GO that asks for a match: the match started, -> its two
+        strains as the arena keeps them, A's without its lamps bit."""
+        lab, sym = self.lab, self.lab.sym
+        for _ in range(60):
+            if lab.z("aroom") == sym["SL_ARENA"] and not lab.z("clearing") and lab.z("jbank") in (1, 2):
+                break
+            lab.frame()
+        lab.frames(10)
+        return [lab.z("astrA"), lab.z("astrA", 1) & ~0x40 & 0xFF, lab.z("astrB"), lab.z("astrB", 1)]
+
+    def home(self):
+        """The match ended, as the arena ends one, then fire: back to the lab."""
+        lab, sym = self.lab, self.lab.sym
+        lab.m.ram[sym["lab"] & 0x7F] |= sym["LAB_DONE"]
+        lab.frames(4)
+        lab.press(fire=True)
+        return self.settle()
 
     def tool(self, k):
         """Tool k in hand, from the strip, and back up to the same tube."""
@@ -474,7 +494,60 @@ def checks():
     ok(not wrong, f"{bred} crosses, each the rule book's, child for child, with {muts} traits mutated and "
                   f"{flips} kinds flipped" + (f"; NOT {wrong[:2]}" if wrong else ""))
     seen("after the crosses")
+
+    # GO: a mark, POUR taking it, then matches against the console and between
+    # two of the shelf's, and back to the lab after each with a wild sample more.
+    def fight_row():
+        ram = lab.m.e3ram[sym["RAM_LAB"]]
+        return [ram[c * 64 + sym["LAB_FIGHT"]] for c in range(4)]
+
+    shelf = cart.slots()
+    cart.tool(4)
+    cart.to(1)
+    cart.fire()
+    marked = cart.z("lgo")
+    ok(marked == 2 and lab.z("aroom") == sym["SL_LAB"] and cart.bank3()[1][2] == lab.z("ldice"),
+       f"GO on a tube marks it as the first fighter, still in the lab: {marked}")
+    seen("GO's mark")
+    cart.tool(2)
+    cart.fire()
+    ok(cart.z("lgo") == 0 and cart.slots()[1] is None, "POUR on the marked tube takes its mark")
+    seen("the marked tube poured")
+    cart.tool(4)
+    cart.to(3)
+    cart.fire()
+    cart.fire()
+    row = fight_row()
+    strains = cart.match()
+    want = slot_bytes(shelf[3])[:2]
+    ok(row == want + [0, 0] and strains[:2] == want and strains[2] and lab.z("aroom") == sym["SL_ARENA"],
+       f"GO twice on a tube: a match against the console's wild strain, asked for in bank 3: {row}, {strains}")
+    ok(cart.home() and lab.z("lsamples") == 8 and cart.slots() == shelf[:1] + [None] + shelf[2:]
+       and cart.z("lgo") == 0,
+       f"fire after the end: the lab again, its shelf kept and a wild sample more: {lab.z('lsamples')}")
+    seen("back from a match")
+    cart.tool(4)
+    cart.to(0)
+    cart.fire()
+    cart.to(5)
+    cart.fire()
+    row = fight_row()
+    strains = cart.match()
+    want = slot_bytes(shelf[0])[:2] + slot_bytes(shelf[5])[:2]
+    ok(row == want and strains == want, f"GO on two tubes: a match between them, the console playing the second: "
+                                        f"{row}, {strains}")
+    cart.home()
+    samples = [lab.z("lsamples")]
+    cart.tool(4)
+    cart.to(2)
+    cart.fire()
+    cart.fire()
+    cart.match()
+    cart.home()
+    samples.append(lab.z("lsamples"))
+    ok(samples == [9, 9], f"a wild sample more after each match, up to {sym['MAX_SAMPLES']}: {samples}")
     lab.finish(results)
+    ok(not lab.m.timer_overruns, f"no work ran past the end of its time {lab.m.timer_overruns[:3]}")
     for k, v in cart.longest.items():
         longest[k] = max(longest.get(k, 0), v)
 
@@ -490,6 +563,8 @@ def checks():
                  f"a code read {longest.get('decode')}/{(sym['LCHECK_TICKS'] - 2) * 64}"))
     jobs.append((longest.get("check2") and longest["check2"] <= (sym["LCHECK_TICKS"] - 2) * 64,
                  f"and written again and compared {longest.get('check2')}/{(sym['LCHECK_TICKS'] - 2) * 64}"))
+    jobs.append((longest.get("go") and longest["go"] <= (sym["LCHECK_TICKS"] - 2) * 64,
+                 f"GO {longest.get('go')}/{(sym['LCHECK_TICKS'] - 2) * 64}"))
     jobs.append((make <= (sym["LMAKE_TICKS"] - 2) * 64, f"a row made {make}/{(sym['LMAKE_TICKS'] - 2) * 64}"))
     ok(all(g for g, _ in jobs), "the longest jobs, in cycles, and their limits: " + ", ".join(t for _, t in jobs))
     return results

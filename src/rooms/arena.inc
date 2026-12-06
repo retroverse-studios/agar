@@ -2,11 +2,9 @@
 ; "The arena on the cartridge"). The jar's slice calls this one (ArenaWork,
 ; jar.inc), so that JarCall comes back there; the engine is arena_engine.inc.
 ;
-; So far: a match between two wild strains, sown, then left to run, to the
-; last or for the shelf's length, watching or in time lapse. The player has
-; A's lamp and tools; B's lamp stays over B's home, and B's tools unused,
-; until the console plays them. The console's play and the rest of the words
-; come next.
+; A match between the two strains the lab's GO asked for (a wild one for
+; 0), sown, then left to run, to the last or for the shelf's length, watching
+; or in time lapse. The player has A's lamp and tools; the console plays B's.
 ;
 ;       stick           moves the cursor
 ;       down past the floor     into the strip of tools on the second line:
@@ -19,6 +17,7 @@
 ;       RESET           a new match
 ;       SELECT          back to the shelf (the kit does that)
 ;       fire            in time lapse, held: a look at the jar
+;       fire            after the end: back to the lab
 
 ; The room's work, from the jar's slice: this must be the slice's first byte.
 ; A = A_INIT to start the room, or 0 or 1, the part of the frame (as a room's
@@ -60,7 +59,8 @@ ArenaEntry
 
 ; The controls. In time lapse the arena is room 2, with time lapse's kernel,
 ; once the jar is made and until the end, but not while fire is held. The
-; stick and the lamp only while watching, before the end.
+; stick and the lamp only while watching, before the end. After the end,
+; fire goes back to the lab, with one more wild sample (decision 38).
         SUBROUTINE
 AInput  lda btnNew
         and #1                  ; RESET: a new match
@@ -78,9 +78,9 @@ AInput  lda btnNew
         bmi .set
         ldx #ROOM_LAPSE
 .set    stx room
-        lda lab
-        and #LAB_LAPSE|LAB_DONE
-        bne .out
+        bit lab
+        bvs .home               ; after the end, fire goes back to the lab
+        bmi .out                ; in time lapse, no stick
         lda joy                 ; the stick: a push moves once, held it repeats
         cmp lastjoy
         beq .same
@@ -135,6 +135,23 @@ AInput  lda btnNew
         lda #CELL_ROWS-A_LAMP_H
 .lamp   sta light
 .out    rts
+.home   bit btnNew              ; fire: one more wild sample, up to
+        bpl .out                ; MAX_SAMPLES, and the lab
+        ldy #LAB_STATE
+        lda #RAM_LAB
+        jsr JarGet
+        lda jr+1
+        cmp #MAX_SAMPLES
+        bcs .full
+        inc jr+1
+.full   ldy #LAB_STATE
+        lda #RAM_LAB
+        jsr JarPut
+        lda #SL_LAB
+        sta aroom
+        lda #ROOM_ARENA
+        sta nextroom
+        rts
 
 ; The cursor a cell the way the stick is pushed, inside the picture, unless a
 ; use waits for it; or in the strip, a tool the way it is pushed.

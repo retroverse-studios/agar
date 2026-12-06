@@ -154,6 +154,7 @@ LAB_STATE       = 10            ; LAB_MAGIC, the samples left, the dice
 LAB_FIGHT       = 11            ; the match asked for: A's two bytes, B's; 0 0 a wild strain
 LAB_MAGIC       = $A6           ; the bank holds a shelf
 START_SAMPLES   = 4             ; wild samples to begin with: sims/lab_cart.py
+MAX_SAMPLES     = 9             ; and at most, with one more after each match
 LS_LOAD         = 0             ; lstage: the shelf to read from bank 3
 LS_MAKE         = 1             ; the picture being made
 LS_OPEN         = 16            ; the lab open: the words' stage, after the arena engine's 16
@@ -168,6 +169,7 @@ LA_WILD         = 1
 LA_MATE         = 2
 LA_POUR         = 3
 LA_CODE         = 4
+LA_GO           = 5             ; done by the words' slice, 13, once the rows are drawn
 LA_KEEP         = 6             ; fire on a child on the bench, whatever is in hand
 LA_BREED        = $80           ; a cross under way: + 2 x the child + the half done
 LD_T1           = $01           ; ldirty: the first line's halves,
@@ -190,7 +192,7 @@ LROW_TICKS      = 32            ; a row of tubes drawn, both banks and planes: s
 LMAKE_TICKS     = 35            ; and with its wall or plank, 2,011
 LBUILD_TICKS    = 33            ; the first line built, with the code, 1,906
 LTEXT_TICKS     = 36            ; half a line, twelve characters
-LCHECK_TICKS    = 33            ; a code typed, read or written again
+LCHECK_TICKS    = 33            ; a code typed, read or written again; GO
 
 ; The pour, a scene when a jar starts (pour, in jar_zp.inc).
 P_FALL          = 1             ; a stream falls from the mouth to the floor
