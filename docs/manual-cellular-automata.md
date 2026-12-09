@@ -50,3 +50,7 @@ An Atari 2600 has no time to spare. While it draws the picture it can do little 
 - **Half the rows** would work out every other row each step. The grid would change half as much each step, twice as often. The cartridge does not do this yet.
 - **A smaller vessel** has fewer cells to work out.
 - **Simple questions are cheap.** "Is any neighbour a mite?" is quick for the console. "How many neighbours are rock?" means adding up, and costs more. That is why the spirals are dearer than the speckle.
+
+## How this was made
+
+A Retroverse Studios project by Michael Borck. The code, the tools that check it and the documents, this manual among them, were written with generative AI under his direction.
