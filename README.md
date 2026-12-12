@@ -4,7 +4,7 @@ Living patterns for the Atari 2600, in the spirit of a mad scientist's bench. Cu
 
 ![The cartridge](docs/img/cartridge-jar.png)
 
-**Status, 2026-12-01:** an early cartridge and a Python version. The cartridge starts on a shelf of two cultures: a moss that follows Life's rule and sends out spores, and moss with mites that eat it. Choose a bottle and it is poured into a jar. The player has water, trimming, the light, warmth and the lid, and can run an experiment for a set number of generations, or in time lapse. Other kinds of moss and spore codes are in the Python version only. The cartridge has run in emulators with no window and has not been played in Stella or on a console.
+**Status, 2026-12-01:** an early cartridge and a Python version. The cartridge starts on a shelf of two cultures: a moss that follows Life's rule and sends out spores, and moss with mites that eat it. Choose a bottle and it is poured into a jar. The player has water, trimming, the light, warmth and the lid, and can run an experiment for a set number of generations, or in time lapse. Other kinds of moss and spore codes are in the Python version only. The cartridge has been played in Stella, in the browser and on a real Atari 2600 from a Harmony cartridge.
 
 The game it is heading for is breed and battle: breed a strain from wild samples, then send it into an arena against the console, a friend, or three friends. That is a prototype in the browser so far, `sims/arena.html`.
 

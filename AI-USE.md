@@ -16,7 +16,7 @@ The cartridge is built on the lab kit, copied into [`kit/`](kit/) from [atari-la
 
 ## What I did
 
-I directed the work and made the choices about what Agar is. [`docs/decisions.md`](docs/decisions.md) records them, among them that Agar is a bench of experiments and not a pet, and that it is heading for breed and battle. I am a long-time watcher of the scene, not a 2600 expert.
+I directed the work and made the choices about what Agar is. [`docs/decisions.md`](docs/decisions.md) records them, among them that Agar is a bench of experiments and not a pet, and that it is heading for breed and battle. I am a long-time watcher of the scene, not a 2600 expert. I check the work by playing it. I do not review the code line by line; the automated checks below do that job.
 
 ## What AI did not make
 
@@ -26,14 +26,14 @@ The ideas are older than this project. The Game of Life is John Horton Conway's,
 
 ## How the work is checked
 
+- I have played Agar in Stella, in the browser, and from a Harmony cartridge on a real Atari 2600, at each stage as it was built. I also have an UnoCart and a Wi-Fi cartridge, and will test on those next.
 - The Python version is the rule book. The tests play the cartridge in the kit's model of the console's 6507 and compare it with the rule book: the jar cell for cell after every generation and after every drop of water, cut and lid, for the moss, for moss and mites, and for matches in the arena. The lab's wild samples and crosses are held to the rule book in the same way.
 - The same tests check that every frame is 262 TV lines and that nothing reads or writes where it should not.
 - One test compares the jar's picture dot for dot with a screenshot from an emulator built on 6502.ts. That emulator is not in this repo, and without it the test is skipped.
 - The Python rules and the browser prototype's rules have checks of their own. `make test` runs all of them.
 - The model of the console that most tests run in is part of the kit, so it too was made with generative AI models.
-- The README's status note says the cartridge has run in emulators with no window and has not been played in Stella or on a console.
 
-If you find a mistake, please [open an issue](https://github.com/retroverse-studios/agar/issues).
+Mistakes may remain. If you find one, please [open an issue](https://github.com/retroverse-studios/agar/issues) or send a pull request.
 
 ## The project history
 
