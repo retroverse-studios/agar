@@ -89,6 +89,6 @@ python3 keeper.py        # can each kind of moss be kept alive
 
 Code and ROM under the MIT licence (`LICENSE`). The brief, documents and pictures under CC BY-NC-SA 4.0 (`LICENSE-DOCS`).
 
-The code, the tools that check it and the documents were written with generative AI under Michael Borck's direction.
+The code, the tools that check it and the documents were written with generative AI under Michael Borck's direction. [`AI-USE.md`](AI-USE.md) has the full account.
 
 A RetroVerse Studios project.

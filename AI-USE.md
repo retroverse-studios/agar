@@ -1,0 +1,40 @@
+# How AI was used to make Agar
+
+Some people in the Atari 2600 scene would rather not play or support games made with AI. This page is here so they can decide with the facts in front of them. It will be updated as the game is built.
+
+## What generative AI models did
+
+- Wrote the 6507 assembly in [`src/`](src/): the shelf, the pour, the jar and its tools, moss and mites, the arena and the lab.
+- Wrote the Python version in [`sims/`](sims/), which is the rule book the cartridge is tested against, and the two browser pages there: the culture lab and the breed and battle prototype.
+- Wrote the tests in [`tests/`](tests/) and `sims/`, and the tools in [`tools/`](tools/) that make the cartridge's tables and take its screenshots.
+- Drafted the documents: the brief, the spec, the list of decisions, the draft manual section and the README.
+- Built the landing page ([`index.html`](index.html)) and the page round the browser player in [`play/`](play/).
+
+The pictures in `docs/img/` are screenshots of the cartridge and the Python version. There is no drawn artwork and no sound yet.
+
+The cartridge is built on the lab kit, copied into [`kit/`](kit/) from [atari-lab-kit](https://github.com/retroverse-studios/atari-lab-kit). The kit is also my project and was also made with generative AI models.
+
+## What I did
+
+I directed the work and made the choices about what Agar is. [`docs/decisions.md`](docs/decisions.md) records them, among them that Agar is a bench of experiments and not a pet, and that it is heading for breed and battle. I am a long-time watcher of the scene, not a 2600 expert.
+
+## What AI did not make
+
+The tools the cartridge is built and run with were written by people: the [dasm](https://dasm-assembler.github.io/) assembler and the [Stella](https://stella-emu.github.io/) emulator. The browser player in `play/` is Stellerator, from the [6502.ts](https://github.com/6502ts/6502.ts) project by Christian Speckner and contributors, release 1.1.2, used unchanged.
+
+The ideas are older than this project. The Game of Life is John Horton Conway's, from 1970, brought to the world by Martin Gardner. The sums for hunters and hunted are Alfred Lotka's and Vito Volterra's. Moss and mites is a rough cousin of their equations, not a model of them.
+
+## How the work is checked
+
+- The Python version is the rule book. The tests play the cartridge in the kit's model of the console's 6507 and compare it with the rule book: the jar cell for cell after every generation and after every drop of water, cut and lid, for the moss, for moss and mites, and for matches in the arena. The lab's wild samples and crosses are held to the rule book in the same way.
+- The same tests check that every frame is 262 TV lines and that nothing reads or writes where it should not.
+- One test compares the jar's picture dot for dot with a screenshot from an emulator built on 6502.ts. That emulator is not in this repo, and without it the test is skipped.
+- The Python rules and the browser prototype's rules have checks of their own. `make test` runs all of them.
+- The model of the console that most tests run in is part of the kit, so it too was made with generative AI models.
+- The README's status note says the cartridge has run in emulators with no window and has not been played in Stella or on a console.
+
+If you find a mistake, please [open an issue](https://github.com/retroverse-studios/agar/issues).
+
+## The project history
+
+Every commit so far carries a co-author line that names the model which helped. Treat the whole of Agar as made with AI help.
