@@ -22,6 +22,10 @@ I directed the work and made the choices about what Agar is. [`docs/decisions.md
 
 *Born by the Lamp*, the song on the game's page, is not in the cartridge. Generative AI models wrote its words, from the brief and the README, and made its music and singing. Michael Borck picked it by ear from three takes. [How the song was made](https://third-voice.retroverse.studio/making-of.html) is told in the Third Voice project, which keeps a song for each game.
 
+## The trailer
+
+The trailer at the top of the game's page was made with [Trailerwright](https://github.com/retroverse-studios/trailerwright). The gameplay in it is recorded from the cartridge, played by a program. Generative AI models wrote the narration and made the paintings, the music and the voice. Michael Borck chose the style, watched the first versions of the studio's trailers and asked for changes. [How the trailers are made](https://trailerwright.retroverse.studio/making-trailers.html).
+
 ## What AI did not make
 
 The tools the cartridge is built and run with were written by people: the [dasm](https://dasm-assembler.github.io/) assembler and the [Stella](https://stella-emu.github.io/) emulator. The browser player in `play/` is Stellerator, from the [6502.ts](https://github.com/6502ts/6502.ts) project by Christian Speckner and contributors, release 1.1.2, used unchanged.
